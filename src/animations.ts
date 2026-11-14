@@ -1,0 +1,95 @@
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
+import { Effect, Schema } from "effect";
+import { animationFile } from "./output";
+import { sidepulseCommand as command } from "./sidepulse";
+import type { Animation } from "./state";
+
+const presets: Animation[] = [
+  "cyan-roll",
+  "lid-open",
+  "immediate-off",
+  "amber-pulse",
+  "ember-idle",
+  "purple-idle",
+];
+const devices = Schema.decodeUnknownSync(
+  Schema.Array(Schema.Struct({ device: Schema.String, model: Schema.String })),
+);
+
+export class AnimationOutput {
+  private previous: Animation | undefined;
+  private constructor(
+    readonly device: string,
+    readonly programs: Map<Animation, string>,
+  ) {}
+
+  static open(device: string, directory: string, ledCount: 2 | 8) {
+    return Effect.gen(function* () {
+      const listing = yield* command(["list", "--json"]);
+      yield* Effect.try({
+        try: () => {
+          const found = devices(JSON.parse(listing)).find(
+            (d) => d.device === device,
+          );
+          if (!found) throw new Error("device");
+          const count =
+            found.model === "SidePulse Pro"
+              ? 8
+              : found.model === "SidePulse Dot"
+                ? 2
+                : undefined;
+          if (count === undefined || count !== ledCount)
+            throw new Error("model");
+        },
+        catch: () =>
+          new Error(
+            "Device must match a connected SidePulse Pro/Dot and the selected LED count",
+          ),
+      });
+      const programs = yield* Effect.tryPromise({
+        try: async () =>
+          new Map(
+            await Promise.all(
+              presets.map(async (preset) => {
+                const text = await Bun.file(
+                  join(directory, animationFile(preset, ledCount)),
+                ).text();
+                if (!text.trim() || text.length > 65536)
+                  throw new Error("asset");
+                return [preset, text] as const;
+              }),
+            ),
+          ),
+        catch: () => new Error("Cannot load the stock animation files"),
+      });
+      return new AnimationOutput(device, programs);
+    });
+  }
+
+  write(animation: Animation) {
+    const self = this;
+    return Effect.gen(function* () {
+      if (self.previous === animation) return false;
+      // Avoid creating a replacement folder if a mounted drive disappeared.
+      if (!self.device.startsWith("usb:"))
+        yield* Effect.tryPromise({
+          try: async () => {
+            if (!(await stat(self.device)).isDirectory())
+              throw new Error("device");
+          },
+          catch: () =>
+            new Error("Device mount is unavailable; live output stopped"),
+        });
+      const program = self.programs.get(animation);
+      if (!program) return yield* Effect.fail(new Error("Missing animation"));
+      // Finish (or time out) the current write before cleanup can write off.
+      yield* command(["write", "--device", self.device, "-"], program).pipe(
+        Effect.uninterruptible,
+      );
+      self.previous = animation;
+      console.error(`LED write accepted: ${animation}`);
+      return true;
+    });
+  }
+}

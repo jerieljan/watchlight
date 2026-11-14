@@ -1,0 +1,100 @@
+# Design
+
+## Agreed scope
+
+T3 Code is the user's primary interface on a MacBook and headless Mac minis. Sidepulse will be dedicated to work recorded by T3. Direct Codex, Claude, Pi, OpenCode, or other harness sessions over SSH do not need to report.
+
+The user chose this boundary to avoid maintaining per-harness hooks, duplicate reporting, monitored launchers, and remote helper installations. Do not reintroduce those approaches as fallback behavior.
+
+## Agreed architecture
+
+Use TypeScript with Effect for the backend and Bun for package management/runtime. The user accepted this stack and the design policies below; implementation validation remains outstanding.
+
+One utility runs on the MacBook, where the Sidepulse device is consumed. It acts as a read-only T3 client with one persistent status subscription per environment, including the local server. No additional monitoring software is installed on the minis.
+
+Use `orchestration.subscribeShell` for environment thread summaries. Begin with a snapshot, apply streamed updates/removals, and reconnect using supported sequence/capability semantics. Avoid detailed conversation subscriptions and repeated job-status requests. Connection keepalives and bounded reconnect backoff are compatible with this approach.
+
+Configure the small set of environments explicitly for the first version. Automatic T3 account/environment discovery is deferred. Authenticate as a dedicated client rather than extracting desktop app credentials. The exact pairing, expiry, and renewal behavior must be validated against installed versions.
+
+## Minimal state
+
+Keep a cache of T3's published status, not a separate reconstruction of provider lifecycles:
+
+- Current thread summaries keyed by environment identity and thread identity.
+- Connection/synchronization health for each environment.
+- Run or completion identities sufficient to avoid duplicate notifications during a live connection or replay.
+- The current animation deadline.
+
+T3 remains authoritative about active work, pending requests, and background work. Evaluate whether shell summaries contain enough run and parent/child information before choosing an exact normalization model. A thread's existence or an agent process remaining open does not itself mean work is active.
+
+Recompute the display from the latest cache after a transient animation expires. Never restore a stale saved display state.
+
+## Display requirements
+
+The user's required sequence is:
+
+1. A and B are active: loop the stock `cyan-roll` animation.
+2. A completes: play stock `lid-open` once, then resume `cyan-roll` while B continues.
+3. B completes: play `lid-open` once, which ends off, then remain off if no work remains.
+
+Use the supplied `sidepulse-current-profile.json` for other animation choices: waiting for input uses `amber-pulse`, errors use `ember-idle`, and unknown state uses `purple-idle`. The profile names `lid-open`/`lid-closed` for physical lid events; implementing those events is separate from playing `lid-open` on task completion. Custom display mode disables Sidepulse's automatic physical-lid animations for this device, so their replacement remains a later integration decision. The user's explicit idle-off requirement supersedes the export's `idle_ready: lid-open`; use `immediate-off` for idle.
+
+The stock programs have two-LED and eight-LED variants. Select the variant for the actual device; the device model remains unconfirmed. Completion duration should follow one playback of the chosen program, not the earlier suggested 3/10-second holds. The installed `lid-open` steps nominally total 810 ms for two LEDs and 1,150 ms for eight LEDs. These are source-derived timings, not measured hardware timings. Direct animation writes avoid the report consumer's one-second polling; still validate transport latency and playback timing so transitions do not truncate or skip the animation.
+
+The user approved these policies, with the animation-duration choice above superseding the earlier separate-hold proposal:
+
+- Pending user input or approval takes priority over completion flashes.
+- New work interrupts the final completion hold.
+- Combine nearby completion events into a bounded notification rather than an unbounded queue.
+- Treat cancellations and interruptions separately from successful completion.
+- Treat background child work as ongoing work. Prefer user-visible run completion over notifications for every internal subagent/tool event.
+- Use a distinct indication for unconfirmed status after a connection loss; do not infer completion or global idle from silence.
+
+## Recovery
+
+Approved first-version simplification: restore current state after startup/reconnect and suppress historical completion flashes during synchronization. Missing transient completion notifications while the MacBook sleeps is acceptable for this version.
+
+Do not build a durable notification queue unless later requirements justify it. Store connection credentials securely outside tracked files. Decide whether sequence/completion cursors need persistence after inspecting actual stream semantics.
+
+If T3 malfunctions, this utility cannot independently discover what its harnesses are doing. Direct SSH work remains intentionally invisible.
+
+## Sidepulse integration
+
+Reuse Sidepulse's device discovery and LED transport where practical. Our utility owns global aggregation and transient completion timing. Sidepulse's normal priority aggregation can hide one task's completion while another remains working.
+
+The agreed boundary is direct animation output through `sidepulse write` using Sidepulse's existing transport. Our utility is the sole animation controller. Configure the dedicated device in custom display mode at rollout so the service does not write automatic status or lid animations. Retain the service for sleep prevention; replacing its power-management implementation is not part of the MVP.
+
+Retain T3 thread/run state only in our utility. Derive two outputs from the same combined state: the desired animation and whether to request sleep prevention. Do not copy thread identities, titles, messages, or individual task reports into Sidepulse.
+
+Our utility schedules `cyan-roll → lid-open → cyan-roll` for partial completion, and `cyan-roll → lid-open → off` for final completion. When a timer expires, recompute from the latest T3 cache. Direct output supports the chosen unknown-state program without needing an `unknown` report state. Never infer idle or successful completion from a disconnected stream.
+
+### Sleep prevention
+
+The user requires our combined T3 state to steer sleep prevention as well as the display. Any running work in any monitored environment, local or remote, requests that the MacBook remain awake, including with its lid closed. A local-only power policy is deferred until there is practical experience with the combined policy.
+
+Use one stable, minimal Sidepulse report scope solely as an activity signal, with Sidepulse's sleep policy set to `agents` at rollout. Report `working` while T3 work remains active and `idle` when synchronized state confirms none remains. A completion animation must not change that signal while other work continues. Attention/error/unknown animations do not by themselves establish whether work remains active; derive power intent from the underlying T3 state, not LED brightness or animation name.
+
+Sidepulse still enforces its power safeguards and platform/helper constraints. Its installed implementation may retain a 300-second grace period after a prior attention/completed state; the MVP's working/idle signal avoids intentionally invoking completion grace. The supervised MVP holds the last confirmed power request for at most thirty seconds of unknown/disconnected state, then clears its own scope. This releases our sleep-prevention claim without asserting idle or completion; the display remains unknown. Recovery republishes synchronized state. Live reports refresh every ten seconds so a daemon restart does not require a new T3 transition. Closed-lid behavior and the outage policy still need practical validation before unattended use.
+
+On clean shutdown clear our activity scope; on restart republish synchronized state. A crashed publisher can leave stale `working` because Sidepulse has no general report lease. Resolve this before unattended use. This architecture keeps power intent independent of transient animations while leaving our T3 state authoritative for both outputs.
+
+The user authorized migration: Sidepulse's Codex, Claude, Grok, Cursor, and Junie hooks have been removed, preserving unrelated hooks. Five obsolete local Codex reports were cleared/suppressed; no remote publishers were observed or changed. Determine whether Sidepulse upgrades can reinstall its hooks before relying on unattended operation. No service installation or replacement was needed.
+
+Disabling hooks prevents new reports but does not remove existing daemon entries. Before hardware validation, inspect remaining entries and clear only confirmed obsolete scopes. Keep the Sidepulse service running. Normal Codex hooks may continue updating the device during this project's inspection work; that is not a report sent by the proposed utility.
+
+## Validation gates before live output
+
+1. Confirm authenticated shell subscriptions on the local installed T3 and one mini, including snapshots, live status, pending input, background work, and reconnect behavior.
+2. Confirm the stream's actual identity and completion fields, including delegated work across environments, to avoid duplicated completion notifications.
+3. Establish one supported Sidepulse output owner and verify the desired transient completion behavior.
+4. Runtime selected: TypeScript, Effect, and Bun. Remaining interface/device checks proceed during development before enabling unattended output.
+
+## Later behavioral validation
+
+Once runtime work is authorized, exercise concurrent runs, sequential turns in one thread, completion during other work, pending input, delegated/background work, duplicate replay, cancellation, connection loss, laptop sleep, server restart, and mixed installed T3 versions. New test files require separate user approval; these scenarios do not authorize creating them.
+
+## Console MVP boundary
+
+The user has authorized implementation. The first slice handles one explicitly configured environment and prints output plans only. It treats a waiting run or pending background work as active for power, keeps the last confirmed power intent on disconnect, and emits no power report before initial synchronization. This outage behavior is intentionally limited to console validation; a bounded failure policy is still required before unattended output. Eight-LED animation timing is a configurable preview default, not a discovered device property. The supplied profile informs the fixed MVP presets; importing arbitrary profiles and physical lid events is not implemented.
+
+The user subsequently enabled Manual mode and authorized bounded animation-only checks, deferring harness-hook changes and sleep prevention to the next turn. The CLI now has an explicit `--live-animations` mode requiring a connected device selector, stock asset directory, matching LED count, and a duration no longer than 300 seconds. Only LEDs are written; power reports remain console plans. The connected device was identified as SidePulse Pro (eight LEDs). Writes are serialized, duplicate programs are skipped, and the completion deadline is extended after transport acknowledgement to allow full playback. This remains supervised validation rather than unattended output.

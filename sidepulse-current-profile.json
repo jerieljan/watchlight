@@ -1,0 +1,18 @@
+{
+  "animations": {
+    "blocked_error": "ember-idle",
+    "completed": "lid-open",
+    "idle_ready": "lid-open",
+    "lid_closed": "lid-closed",
+    "lid_open": "lid-open",
+    "long_task_progress": "cyan-roll",
+    "tool_running": "cyan-roll",
+    "unknown": "purple-idle",
+    "waiting_for_input": "amber-pulse",
+    "working": "cyan-roll"
+  },
+  "custom_animations": {},
+  "format": "sidepulse-animation-profile",
+  "name": "Current",
+  "version": 1
+}

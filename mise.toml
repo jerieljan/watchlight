@@ -1,0 +1,3 @@
+[tasks.check]
+description = "Check formatting, lint, and types"
+run = "bun run check"
