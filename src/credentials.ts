@@ -13,7 +13,7 @@ function cli(args: string[]) {
         stderr: "pipe",
         stdin: "ignore",
       });
-      const kill = () => child.kill();
+      const kill = () => child.kill("SIGKILL");
       signal.addEventListener("abort", kill, { once: true });
       const timeout = setTimeout(kill, 15_000);
       try {

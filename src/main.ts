@@ -1,133 +1,114 @@
-import { Effect } from "effect";
-import { AnimationOutput } from "./animations";
+import { fileURLToPath } from "node:url";
+import { Cause, Effect } from "effect";
 import { options } from "./config";
 import { credentials } from "./credentials";
-import { follow } from "./connection";
-import { ConsoleOutput } from "./output";
-import { PowerOutput } from "./power";
-import { ActivityState } from "./state";
+import { cleanup, lockController } from "./lifecycle";
 
 if (process.argv.includes("--help")) {
-  console.log(`Usage: bun run start --url <T3 origin> [--local-session] [--led-count 2|8] [--duration seconds]
-
-Console-only: prints animation plans and power reports. Never writes to Sidepulse.
-Opt in to a bounded LED-only check with --live-animations --device <selector>
---animation-dir <stock directory> --led-count 2|8 --duration <1–300 seconds>.
-Keep the device in Manual mode. Add --live-power to send the aggregate activity
-signal for sleep prevention (also requires --duration up to 300 seconds).
-Credentials: T3_TOKEN environment variable, or --local-session to issue a temporary
-read-only local credential and revoke it on exit. Local sessions expire in 10 minutes.
-T3_URL can replace --url. Eight-LED timing is the preview default, not device detection.
-SIGINT/SIGTERM stop the client and print a cleanup plan.`);
+  console.log(`Usage: bun run start [--config path] [options]
+Reads ~/.config/sidepulse-t3code/config.jsonc (or XDG_CONFIG_HOME).
+Flags override environment variables, which override saved configuration.
+--url <origin>          T3_URL also supported
+--local-session         Temporary local credential; requires duration <= 300
+--duration <seconds>    Stop automatically; otherwise Ctrl-C to stop
+--live-animations       Write LEDs (default device /Volumes/SidePulse, 8 LEDs)
+--live-power            Send our aggregate sleep-prevention signal
+--console-only          Disable both live outputs, including saved settings
+--device <selector> --led-count 2|8 --animation-dir <directory>
+Credentials: saved token or T3_TOKEN. You manage renewal. Bundled animations
+are used by default. No service is installed and no settings are changed.`);
 } else {
+  // Install signal handlers before configuration, credentials, or device startup.
+  const stop = Effect.callback<void>((resume) => {
+    const end = () => resume(Effect.void);
+    process.once("SIGINT", end);
+    process.once("SIGTERM", end);
+    return Effect.sync(() => {
+      process.off("SIGINT", end);
+      process.off("SIGTERM", end);
+    });
+  });
   const program = Effect.scoped(
     Effect.gen(function* () {
       const config = yield* Effect.try({
         try: () => options(process.argv.slice(2)),
-        catch: (error) =>
-          error instanceof Error ? error : new Error("Invalid options"),
+        catch: (e) =>
+          e instanceof Error ? e : new Error("Invalid configuration"),
       });
+      const lock = yield* Effect.acquireRelease(
+        Effect.try({
+          try: lockController,
+          catch: (e) =>
+            e instanceof Error ? e : new Error("Cannot lock controller"),
+        }),
+        (lock) => Effect.sync(lock.release),
+      );
+      yield* Effect.acquireRelease(Effect.void, () => cleanup(config));
+      // Reconcile a stale claim before attempting authentication or synchronization.
+      yield* cleanup(config);
+      if (process.exitCode)
+        return yield* Effect.fail(
+          new Error("Startup cleanup failed; controller was not started"),
+        );
       const token = yield* credentials(config);
-      const output = yield* Effect.acquireRelease(
-        Effect.sync(
-          () =>
-            new ConsoleOutput(
-              config.ledCount,
-              config.liveAnimations,
-              config.livePower,
-            ),
-        ),
-        (writer) => Effect.sync(() => writer.close()),
-      );
-      const state = new ActivityState(config.ledCount === 2 ? 810 : 1150);
-      const power = config.livePower
-        ? yield* Effect.acquireRelease(
-            Effect.sync(() => new PowerOutput()),
-            (writer) =>
-              writer.close().pipe(
-                Effect.match({
-                  onSuccess: () => {},
-                  onFailure: () => {
-                    process.exitCode = 1;
-                    console.error(
-                      "Could not clear the sidepulse-t3code power scope; clear it manually",
-                    );
-                  },
-                }),
-              ),
-          )
-        : undefined;
-      const animations =
-        config.liveAnimations && config.device && config.animationDir
-          ? yield* Effect.acquireRelease(
-              AnimationOutput.open(
-                config.device,
-                config.animationDir,
-                config.ledCount,
-              ),
-              (writer) =>
-                writer.write("immediate-off").pipe(
-                  Effect.match({
-                    onSuccess: () => {},
-                    onFailure: () => {
-                      console.error(
-                        "Could not turn LEDs off during cleanup; check the device",
-                      );
-                    },
-                  }),
-                ),
-            )
-          : undefined;
-      const changed = () => output.write(state.intent(performance.now()));
-      changed();
-      const render = Effect.forever(
-        Effect.gen(function* () {
-          changed();
-          if (power)
-            yield* power.update(
-              state.intent(performance.now()),
-              performance.now(),
+      const child = yield* Effect.acquireRelease(
+        Effect.try({
+          try: () => {
+            const child = Bun.spawn(
+              [
+                process.execPath,
+                fileURLToPath(new URL("./worker.ts", import.meta.url)),
+              ],
+              {
+                stdin: "ignore",
+                stdout: "inherit",
+                stderr: "inherit",
+                ipc: () => {},
+              },
             );
-          if (animations) {
-            const animation = state.intent(performance.now()).animation;
-            const written = yield* animations.write(animation);
-            if (written && animation === "lid-open")
-              state.completionWritten(performance.now());
-          }
-          yield* Effect.sleep(25);
+            try {
+              lock.update(child.pid);
+              child.send({
+                ...config,
+                url: config.url.href,
+                token,
+                localSession: false,
+              });
+            } catch {
+              child.kill("SIGKILL");
+              throw new Error("Cannot start controller worker");
+            }
+            return child;
+          },
+          catch: () => new Error("Cannot start controller worker"),
         }),
+        (child) =>
+          Effect.promise(async () => {
+            if (child.exitCode === null) child.kill("SIGTERM");
+            const timer = setTimeout(() => child.kill("SIGKILL"), 40_000);
+            try {
+              await child.exited;
+            } finally {
+              clearTimeout(timer);
+            }
+          }),
       );
-      const stop = Effect.callback<void>((resume) => {
-        const end = () => resume(Effect.void);
-        process.once("SIGINT", end);
-        process.once("SIGTERM", end);
-        const timer =
-          config.duration === undefined
-            ? undefined
-            : setTimeout(end, config.duration * 1000);
-        return Effect.sync(() => {
-          if (timer) clearTimeout(timer);
-          process.off("SIGINT", end);
-          process.off("SIGTERM", end);
-        });
-      });
-      yield* Effect.raceFirst(
-        Effect.all([follow(config.url, token, state, changed), render], {
-          concurrency: "unbounded",
-        }),
-        stop,
-      );
+      const code = yield* Effect.promise(() => child.exited);
+      if (code !== 0)
+        return yield* Effect.fail(
+          new Error(
+            "Controller stopped unexpectedly; recovery cleanup was attempted",
+          ),
+        );
     }),
   );
-  const result = await Effect.runPromiseExit(program);
+  const result = await Effect.runPromiseExit(Effect.raceFirst(stop, program));
   if (result._tag === "Failure") {
-    // Only our controlled error messages cross the process boundary.
-    const { Cause } = await import("effect");
     const failure = Cause.findErrorOption(result.cause);
     console.error(
       failure._tag === "Some" && failure.value instanceof Error
         ? failure.value.message
-        : "MVP stopped unexpectedly",
+        : "Controller stopped unexpectedly",
     );
     process.exitCode = 1;
   }

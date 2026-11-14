@@ -1,5 +1,17 @@
 # Handoff
 
+## Local reliability and saved configuration — 2026-11-15
+
+This section supersedes earlier bounded-only launcher requirements and next steps about credential renewal. The user chose manual credential management and deferred closed-lid/concurrent-work checks and remote connections.
+
+Implemented private JSONC configuration under the user config directory, saved URL/token support, CLI/environment overrides, default SidePulse mount/eight LEDs, and bundled stock animations with the upstream MIT license. Live outputs remain opt-in in configuration or flags; duration can be omitted with a user-managed token. Temporary local sessions remain bounded to 300 seconds.
+
+The foreground launcher holds a process-ID lock, reconciles stale enabled outputs before connecting, owns temporary credentials, and supervises a worker over IPC. It cleans up after worker failure; the worker cleans up on launcher disconnect. Signals are handled during startup as well as steady operation. Both-process loss still requires next-launch recovery. Cleanup failure is reported; crashes do not automatically restart. No service or persistent controller was installed or started.
+
+Validation: formatting, lint, and types pass. Console subprocess checks passed duplicate-launch rejection, worker SIGKILL cleanup/exit, launcher SIGKILL followed by stale-lock recovery, timed exit, and SIGTERM. Configuration checks passed JSONC parsing, defaults, precedence, token file permissions, and invalid-option rejection. Simulated Sidepulse checks confirmed power clear and bundled off delivery. An initial filesystem-mocking attempt did not work under Bun; configuration was subsequently checked against the example file. No new test files were created. No hardware output, real power reports, or credential issuance occurred in this run.
+
+Next: supply the user's read-only token in private configuration, then separately validate this launcher against live outputs. Closed-lid/concurrent-work checks and remote connections remain separate sessions. Unattended service deployment remains unauthorized.
+
 ## Current assignment
 
 The user authorized hook migration and sleep-prevention integration, followed by the initial repository commit. Sidepulse hooks have been removed from Codex, Claude, Grok, Cursor, and Junie while preserving unrelated configuration and hooks. The CLI now supports bounded live power reporting as well as LEDs. The device stays in Manual mode. No persistent controller is installed. Remote validation and unattended deployment remain pending.

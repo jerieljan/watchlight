@@ -8,7 +8,7 @@ export function sidepulseCommand(args: string[], input?: string) {
         stdout: "pipe",
         stderr: "pipe",
       });
-      const kill = () => child.kill();
+      const kill = () => child.kill("SIGKILL");
       signal.addEventListener("abort", kill, { once: true });
       const timeout = setTimeout(kill, 5000);
       try {

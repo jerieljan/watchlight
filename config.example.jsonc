@@ -1,0 +1,19 @@
+{
+  // Copy to ~/.config/sidepulse-t3code/config.jsonc and chmod 600.
+  // Replace both values. Use a credential with only orchestration:read.
+  // On the machine running T3, scoped pairing is available with:
+  // t3 pair --scope orchestration:read --label sidepulse-t3code
+  // Pairing tokens are short-lived; do not paste one into "token" below.
+  // This controller needs a bearer token. Issue one directly with:
+  // t3 auth session issue --scope orchestration:read --label sidepulse-t3code --ttl 30d --token-only
+  // Paste that output into "token" in your private config. Renew before expiry.
+  "url": "http://127.0.0.1:3773/",
+  "token": "REPLACE_WITH_YOUR_TOKEN",
+  "liveAnimations": true,
+  "livePower": true,
+  // Defaults shown here; these two keys can be omitted.
+  "device": "/Volumes/SidePulse",
+  "ledCount": 8,
+  // Optional: duration in seconds; omit for continuous operation.
+  // Optional: animationDir; omit to use the bundled programs.
+}
