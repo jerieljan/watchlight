@@ -1,5 +1,9 @@
 # Handoff
 
+## Completion animation selected — 2026-11-15
+
+Saved the user-selected cyan outward fill, purple outward fill, three-second purple hold, and 900 ms fade off in the bundled lid-open programs. Added the corresponding two-LED adaptation. Updated controller playback windows to 5,030 ms (eight LEDs) and 4,350 ms (two LEDs), so remaining work does not truncate the new sequence. The user selected the eight-LED sequence after direct Sidepulse previews; the two-LED adaptation has not been physically checked. The user reported restarting the controller to load this change. Formatting, lint, TypeScript, and diff whitespace checks passed. No power report or credential change was performed during this update.
+
 ## User-confirmed remote subagents — 2026-11-15
 
 The user ran the supplied prompt in a remote-targeted session and reported success. The parent returned all three subagent results: A START `03:39:53Z`, END `03:40:23Z` (30 seconds); B START `03:39:56Z`, END `03:40:56Z` (60 seconds); C START `03:39:58Z`, END `03:41:28Z` (90 seconds), all on 2026-11-15 UTC. These timestamps show overlapping execution, with all three started before A finished and the parent collecting all three results.

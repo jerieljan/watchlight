@@ -46,12 +46,12 @@ Recompute the display from the latest cache after a transient animation expires.
 The user's required sequence is:
 
 1. A and B are active: loop the stock `cyan-roll` animation.
-2. A completes: play stock `lid-open` once, then resume `cyan-roll` while B continues.
+2. A completes: play the custom `lid-open` once, then resume `cyan-roll` while B continues.
 3. B completes: play `lid-open` once, which ends off, then remain off if no work remains.
 
 Use the supplied `sidepulse-current-profile.json` for other animation choices: waiting for input uses `amber-pulse`, errors use `ember-idle`, and unknown state uses `purple-idle`. The profile names `lid-open`/`lid-closed` for physical lid events; implementing those events is separate from playing `lid-open` on task completion. Custom display mode disables Sidepulse's automatic physical-lid animations for this device, so their replacement remains a later integration decision. The user's explicit idle-off requirement supersedes the export's `idle_ready: lid-open`; use `immediate-off` for idle.
 
-The stock programs have two-LED and eight-LED variants. Select the variant for the actual device; the device model remains unconfirmed. Completion duration should follow one playback of the chosen program, not the earlier suggested 3/10-second holds. The installed `lid-open` steps nominally total 810 ms for two LEDs and 1,150 ms for eight LEDs. These are source-derived timings, not measured hardware timings. Direct animation writes avoid the report consumer's one-second polling; still validate transport latency and playback timing so transitions do not truncate or skip the animation.
+The completion program now fills outward with cyan, then outward with purple (`#7700FF`), holds purple for three seconds, and fades off over 900 ms. The eight-LED program nominally takes 5,030 ms; the two-LED adaptation takes 4,350 ms. The controller reserves that playback window after write acknowledgement before returning to ongoing work. These are source-derived timings, not measured hardware timings. The user selected this sequence through direct previews on the eight-LED Pro. Other programs retain their stock variants.
 
 The user approved these policies, with the animation-duration choice above superseding the earlier separate-hold proposal:
 

@@ -1,4 +1,5 @@
 off 90ms cosine
 #00E5FF 180ms ease
-#00FF66 220ms ease
-off 320ms ease-out
+#7700FF 180ms ease
+#7700FF 3s
+off 900ms ease-out
