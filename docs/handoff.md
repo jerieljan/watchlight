@@ -1,5 +1,27 @@
 # Handoff
 
+## Beyond-MVP feasibility exploration — 2026-11-15
+
+The user considers the MVP usable and requested exploration, not implementation. Assessed local-only roll versus any-remote scanner, Crank-driven idle focus light and shorter retries while focused, and provider accents. Proposed behavior and unresolved choices are recorded in `design.md`; version-specific evidence is in `sources.md`. These proposals do not supersede accepted MVP behavior.
+
+Crank 2.3.6 exposes event-based focus/defocus triggers on this Mac. Source matching the recorded T3 nightly exposes provider identity in shell summaries and optional accents in the existing server-config subscription. Live accent availability and later config events remain unverified. Locality should be explicit because origin/credential mode does not reliably identify where work executes. One controller should combine retained semantic inputs, keeping LED priority and power intent separate. Focus restart/reconciliation and concurrent-provider color policy are the main remaining design choices; scanner firmware limits/timing need validation.
+
+Only documentation was updated for this exploration. Existing uncommitted implementation and documentation were preserved. No runtime behavior, Crank rule, private config, credential, live controller, device output, power report, service, or commit changed. No project validation was run because runtime code was unchanged.
+
+## Reconnect backoff and recovery — 2026-11-15
+
+Implemented the user's requested recovery ideas. Transient retries now use randomized exponential delays with a five-minute ceiling, yielding 2.5–5 minute waits during prolonged outages. Backoff resets after thirty seconds synchronized, not after slow unsuccessful setup. A shared five-second interface/address and wall-time check wakes retries after network metadata changes or execution gaps longer than fifteen seconds. Connected sockets are probed first and retained on any decoded frame; an unanswered fifteen-second probe reconnects. Pending synchronization restarts on a recovery signal. Interface checks use local metadata, not subprocesses or network traffic. Native wake notifications and route/DNS-only change detection are not implemented. Five-second heartbeats, terminal rejection isolation, scope cleanup, and the existing power policy remain in place. The earlier 250 ms output-loop change is preserved.
+
+Formatting, lint, TypeScript, and diff whitespace checks passed. Direct in-memory runtime checks exercised delay bounds and the cap, real retry-loop progression, stable-sync reset versus slow failed setup, recovery interrupting a pending wait, healthy resume/network probes without socket replacement, failed probes, terminal authentication isolation, interruption cleanup, and unavailable interface snapshots. These checks used simulated fetch/sockets and accelerated timers from standard input; no test files were added. No real sleep/network disruption, live connection, hardware command, power report, controller restart, credential action, service change, or commit was performed. Restart the controller to load the changes. Physical sleep/wake, network handoff, and energy savings remain unmeasured.
+
+## Upstream heartbeat review — 2026-11-15
+
+Reviewed T3's upstream connection source, including the tag matching the previously recorded local server nightly. Its client uses five-second pings with a fifteen-second no-frame timeout; our heartbeat uses the same interval with a forty-five-second silence timeout. Upstream uses randomized reconnect backoff up to five minutes and established-session probes on lifecycle/network signals. Web/desktop visibility return and mobile resume signals support connection repair; the inspected adapters do not establish a blanket disconnect-on-background policy. Source links and compatibility limits are recorded in `sources.md`. No runtime code, settings, controller process, credentials, or live outputs were changed. Sleep/wake recovery and retry pacing remain possible future improvements, not accepted implementation changes.
+
+## Output loop interval — 2026-11-15
+
+Increased the output loop wait from 25 ms to 250 ms at the user's request, reducing nominal checks from forty to four per second. Output changes and deadline handling may wait until the next pass, in addition to command execution time. Heartbeats, reconnect timing, power-report refresh, and sleep-prevention policy remain unchanged. Formatting, lint, TypeScript, and diff whitespace checks passed. The user will report observed issues during ongoing use. Restart the controller to load this change; the running controller was not restarted and no live outputs were sent. Battery savings have not been measured.
+
 ## Completion animation selected — 2026-11-15
 
 Saved the user-selected cyan outward fill, purple outward fill, three-second purple hold, and 900 ms fade off in the bundled lid-open programs. Added the corresponding two-LED adaptation. Updated controller playback windows to 5,030 ms (eight LEDs) and 4,350 ms (two LEDs), so remaining work does not truncate the new sequence. The user selected the eight-LED sequence after direct Sidepulse previews; the two-LED adaptation has not been physically checked. The user reported restarting the controller to load this change. Formatting, lint, TypeScript, and diff whitespace checks passed. No power report or credential change was performed during this update.

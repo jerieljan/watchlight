@@ -4,6 +4,7 @@ import type { Options } from "./config";
 import { follow } from "./connection";
 import { ConsoleOutput } from "./output";
 import { PowerOutput } from "./power";
+import { RecoverySignals } from "./recovery";
 import { AggregateState } from "./state";
 
 export async function runController(config: Options) {
@@ -86,6 +87,11 @@ export async function runController(config: Options) {
             )
           : undefined;
       const changed = () => output.write(state.intent(performance.now()));
+      const recovery = new RecoverySignals();
+      yield* Effect.acquireRelease(
+        Effect.sync(() => recovery.start()),
+        (close) => Effect.sync(close),
+      );
       changed();
       const render = Effect.forever(
         Effect.gen(function* () {
@@ -101,7 +107,7 @@ export async function runController(config: Options) {
             if (written && animation === "lid-open")
               state.completionWritten(performance.now());
           }
-          yield* Effect.sleep(25);
+          yield* Effect.sleep(250);
         }),
       );
       const subscriptions = config.environments.map((environment) => {
@@ -113,6 +119,7 @@ export async function runController(config: Options) {
           environment.token,
           activity,
           changed,
+          recovery,
         ).pipe(
           Effect.catch((error) =>
             Effect.sync(() => {

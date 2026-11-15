@@ -1,5 +1,19 @@
 # Research sources
 
+## Extension feasibility inspection — 2026-11-15
+
+Read the complete referenced battery/recovery thread and inspected the current project code without contacting monitored T3 servers or sending device/power commands. Crank's read-only `crank_health` reported version 2.3.6. Its `crank_schema` lists `appLifecycle/appFocused` and `appDefocused`, both under an event-cost trigger available on this Mac, with app name, bundle ID, PID, and path values. Shell actions are supported. No rules were created, changed, or fired; startup replay and missed-event reconciliation were not verified.
+
+Inspected source at `820f620e3d63cfb03f3587aa2c6844b9c57295bb`, matching the local nightly previously recorded here, rather than assuming current main matches installed servers:
+
+- [Orchestration shell contract](https://github.com/pingdotgg/t3code/blob/820f620e3d63cfb03f3587aa2c6844b9c57295bb/packages/contracts/src/orchestrationV2.ts): `OrchestrationV2ThreadShell` includes `providerInstanceId`; pending subagent work can also carry an optional provider ID. A thread's provider is not necessarily a complete breakdown of every active nested execution.
+- [Server contract](https://github.com/pingdotgg/t3code/blob/820f620e3d63cfb03f3587aa2c6844b9c57295bb/packages/contracts/src/server.ts): `ServerProvider` has stable `instanceId` and optional `accentColor`; initial config and config/provider update payloads carry providers.
+- [Provider-instance contract](https://github.com/pingdotgg/t3code/blob/820f620e3d63cfb03f3587aa2c6844b9c57295bb/packages/contracts/src/providerInstance.ts): instance configuration supports optional accent color. The schema only requires nonempty text, so an LED client must separately validate/convert supported RGB values.
+
+The current client already subscribes to server config but decodes only protocol/capability metadata, ignores subsequent config events, and discards thread provider IDs. The source evidence supports extending those subscriptions; it does not establish actual accent values, permissions, update delivery, or remote-version compatibility today. No new credential was issued or existing private configuration read.
+
+The [current LED format reference](https://github.com/inteliwear/sidepulse/blob/main/LEDS_FORMAT.md) describes indexed assignments, delayed pulses, and repeat, sufficient in principle for a forward/reverse scanner. It states a 512-byte/20-physical-line firmware program limit. Existing bundled programs already use indexed delayed pulses and repeat; no generated scanner was validated or played. Current upstream also documents roll commands, whose installed-firmware compatibility was not checked and is unnecessary for the proposed approach.
+
 Research was collected on 2026-11-14. Upstream main branches and discussion examples can differ from the user's installed versions. Links are evidence to inspect, not a guarantee that an interface is stable.
 
 ## MVP dependency compatibility
@@ -20,6 +34,17 @@ Direct CLI help, authenticated local HTTP/WebSocket responses, and the running s
 See `handoff.md` for observed events and remaining validation gaps. No upstream source re-verification, remote subscription, or hardware check was performed in this local pass.
 
 ## T3 status stream
+
+### Heartbeat and lifecycle source review — 2026-11-15
+
+Checked upstream HEAD `4f829644f668f7e3ac2ed0351003c7de722ca09d` and tag `v0.1.10-nightly.20261114.4682` (`820f620e3d63cfb03f3587aa2c6844b9c57295bb`), matching the server version previously recorded here. The running local/remote versions were not queried again.
+
+- [RPC protocol at the recorded nightly](https://github.com/pingdotgg/t3code/blob/820f620e3d63cfb03f3587aa2c6844b9c57295bb/packages/client-runtime/src/rpc/protocol.ts) documents five-second pings and a fifteen-second no-frame timeout. [Session construction](https://github.com/pingdotgg/t3code/blob/820f620e3d63cfb03f3587aa2c6844b9c57295bb/packages/client-runtime/src/rpc/session.ts) supplies that timeout to Effect's socket protocol and disables its internal retries, leaving retry ownership to the supervisor. Our client also sends five-second pings but allows forty-five seconds without an incoming message.
+- [The supervisor](https://github.com/pingdotgg/t3code/blob/820f620e3d63cfb03f3587aa2c6844b9c57295bb/packages/client-runtime/src/connection/supervisor.ts) uses randomized exponential reconnect delays with a five-minute ceiling and resets backoff after thirty seconds of established connectivity. Our thirty-second capped retry has no random variation and measures the entire connection attempt when deciding to reset.
+- [The web/desktop adapter](https://github.com/pingdotgg/t3code/blob/4f829644f668f7e3ac2ed0351003c7de722ca09d/apps/web/src/connection/platform.ts) emits an application-active signal when visibility returns. [The mobile adapter](https://github.com/pingdotgg/t3code/blob/4f829644f668f7e3ac2ed0351003c7de722ca09d/apps/mobile/src/connection/platform.ts) records background entry and signals on return; [its classifier](https://github.com/pingdotgg/t3code/blob/820f620e3d63cfb03f3587aa2c6844b9c57295bb/apps/mobile/src/connection/app-state-wakeups.ts) treats at least ten seconds in background as a long suspension. These adapters do not establish a blanket policy of closing every hidden app's socket. The supervisor probes established sessions and repairs failed connections on lifecycle/network signals.
+- The project's installed Effect 4.1.4 `src/rpc/RpcClient.ts:makePinger` confirms a default five-second interval, decoded-frame liveness, and a guard requiring a ping before a late timer can declare silence when no response is outstanding. Our manual heartbeat has no corresponding resume guard.
+
+These findings support retaining the current heartbeat interval pending a deliberate transport change. Network/wake recovery and outage retry pacing are separate potential improvements. No heartbeat, retry, power, or lifecycle behavior was changed, and no live connection or battery validation was performed.
 
 [Issue #10929: external read-only status client](https://github.com/pingdotgg/t3code/issues/10929)
 

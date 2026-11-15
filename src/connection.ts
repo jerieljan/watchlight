@@ -6,6 +6,7 @@ import {
   decodeSession,
   decodeTicket,
 } from "./protocol";
+import { reconnectDelay, type RecoverySignals } from "./recovery";
 import type { ActivityState } from "./state";
 
 export class ConnectionError extends Error {
@@ -49,6 +50,8 @@ export function connect(
   token: string,
   state: ActivityState,
   changed: () => void,
+  recovery: RecoverySignals,
+  synchronized: () => void,
 ) {
   return Effect.gen(function* () {
     state.connecting();
@@ -94,9 +97,13 @@ export function connect(
       let lastMessage = performance.now();
       const started = lastMessage;
       let heartbeat: ReturnType<typeof setInterval> | undefined;
+      let probe: ReturnType<typeof setTimeout> | undefined;
+      let unsubscribe = () => {};
       const cleanup = () => {
         ended = true;
         if (heartbeat) clearInterval(heartbeat);
+        if (probe) clearTimeout(probe);
+        unsubscribe();
         ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
         ws.close();
       };
@@ -126,6 +133,10 @@ export function connect(
             throw new Error("frame");
           for (const line of event.data.trim().split("\n")) {
             const frame = decodeFrame(JSON.parse(line));
+            if (probe) {
+              clearTimeout(probe);
+              probe = undefined;
+            }
             if (frame._tag === "Ping") {
               send({ _tag: "Pong" });
               continue;
@@ -161,6 +172,7 @@ export function connect(
               } else if (frame.requestId === "2") {
                 const update = decodeEvent(value);
                 state.apply(update, performance.now());
+                if (update.kind === "synchronized") synchronized();
                 if (update.kind === "snapshot-required") {
                   finish(new ConnectionError("T3 requires a fresh snapshot"));
                   return;
@@ -182,11 +194,28 @@ export function connect(
       };
       ws.onerror = () => finish(safeFailure("T3 socket error"));
       ws.onclose = () => finish(safeFailure("T3 socket closed"));
+      unsubscribe = recovery.subscribe((reason) => {
+        if (ended || probe) return;
+        if (state.health !== "live" || ws.readyState !== WebSocket.OPEN) {
+          finish(safeFailure(`T3 synchronization interrupted: ${reason}`));
+          return;
+        }
+        console.error(`[${state.id}] ${reason}; checking T3 connection`);
+        probe = setTimeout(
+          () => finish(safeFailure("T3 recovery probe timed out")),
+          15_000,
+        );
+        try {
+          send({ _tag: "Ping" });
+        } catch {
+          finish(safeFailure("T3 recovery probe failed"));
+        }
+      });
       heartbeat = setInterval(() => {
         const now = performance.now();
         if (state.health !== "live" && now - started > 15_000) {
           finish(safeFailure("T3 synchronization timed out"));
-        } else if (now - lastMessage > 45_000) {
+        } else if (!probe && now - lastMessage > 45_000) {
           finish(safeFailure("T3 heartbeat timed out"));
         } else if (ws.readyState === WebSocket.OPEN) send({ _tag: "Ping" });
       }, 5_000);
@@ -200,22 +229,36 @@ export function follow(
   token: string,
   state: ActivityState,
   changed: () => void,
+  recovery: RecoverySignals,
 ) {
   return Effect.gen(function* () {
     let attempts = 0;
     while (true) {
-      const started = performance.now();
-      const result = yield* Effect.result(connect(base, token, state, changed));
+      let liveSince: number | undefined;
+      const result = yield* Effect.result(
+        connect(base, token, state, changed, recovery, () => {
+          liveSince ??= performance.now();
+        }),
+      );
       if (result._tag === "Success") return;
       state.disconnected();
       changed();
       if (!result.failure.retryable) return yield* Effect.fail(result.failure);
-      if (performance.now() - started > 30_000) attempts = 0;
-      const delay = Math.min(30_000, 500 * 2 ** Math.min(attempts++, 6));
+      if (liveSince !== undefined && performance.now() - liveSince >= 30_000)
+        attempts = 0;
+      const delay = reconnectDelay(attempts);
+      attempts = Math.min(attempts + 1, 9);
       console.error(
         `[${state.id}] ${result.failure.message}; reconnecting in ${delay} ms`,
       );
-      yield* Effect.sleep(delay);
+      const reason = yield* Effect.raceFirst(
+        Effect.sleep(delay).pipe(Effect.as(undefined)),
+        recovery.wait(),
+      );
+      if (reason) {
+        attempts = 0;
+        console.error(`[${state.id}] ${reason}; retrying T3 connection now`);
+      }
     }
   });
 }
