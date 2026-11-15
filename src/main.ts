@@ -7,8 +7,9 @@ import { cleanup, lockController } from "./lifecycle";
 if (process.argv.includes("--help")) {
   console.log(`Usage: bun run start [--config path] [options]
 Reads ~/.config/sidepulse-t3code/config.jsonc (or XDG_CONFIG_HOME).
+Configure environments: [{ id, url, token }] for independent read-only streams.
 Flags override environment variables, which override saved configuration.
---url <origin>          T3_URL also supported
+--url <origin>          T3_URL also supported (single environment only)
 --local-session         Temporary local credential; requires duration <= 300
 --duration <seconds>    Stop automatically; otherwise Ctrl-C to stop
 --live-animations       Write LEDs (default device /Volumes/SidePulse, 8 LEDs)
@@ -20,13 +21,17 @@ are used by default. No service is installed and no settings are changed.`);
 } else {
   // Install signal handlers before configuration, credentials, or device startup.
   const stop = Effect.callback<void>((resume) => {
-    const end = () => resume(Effect.void);
-    process.once("SIGINT", end);
-    process.once("SIGTERM", end);
-    return Effect.sync(() => {
+    const cleanup = () => {
       process.off("SIGINT", end);
       process.off("SIGTERM", end);
-    });
+    };
+    const end = () => {
+      cleanup();
+      resume(Effect.void);
+    };
+    process.once("SIGINT", end);
+    process.once("SIGTERM", end);
+    return Effect.sync(cleanup);
   });
   const program = Effect.scoped(
     Effect.gen(function* () {
@@ -50,7 +55,18 @@ are used by default. No service is installed and no settings are changed.`);
         return yield* Effect.fail(
           new Error("Startup cleanup failed; controller was not started"),
         );
-      const token = yield* credentials(config);
+      const environments = yield* Effect.forEach(
+        config.environments,
+        (environment) =>
+          credentials(environment).pipe(
+            Effect.map((token) => ({
+              ...environment,
+              url: environment.url.href,
+              token,
+              localSession: false,
+            })),
+          ),
+      );
       const child = yield* Effect.acquireRelease(
         Effect.try({
           try: () => {
@@ -70,9 +86,7 @@ are used by default. No service is installed and no settings are changed.`);
               lock.update(child.pid);
               child.send({
                 ...config,
-                url: config.url.href,
-                token,
-                localSession: false,
+                environments,
               });
             } catch {
               child.kill("SIGKILL");

@@ -23,6 +23,7 @@ export class ConsoleOutput {
     console.log(
       JSON.stringify({
         type: "intent",
+        timestamp: new Date().toISOString(),
         mode: this.livePower
           ? "live-power"
           : this.liveAnimations
@@ -50,6 +51,7 @@ export class ConsoleOutput {
     console.log(
       JSON.stringify({
         type: "shutdown",
+        timestamp: new Date().toISOString(),
         mode: this.livePower
           ? "live-power"
           : this.liveAnimations

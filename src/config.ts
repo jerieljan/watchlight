@@ -11,12 +11,16 @@ export const configDirectory = join(
 export const bundledAnimations = fileURLToPath(
   new URL("../assets/animations/", import.meta.url),
 );
-export interface Options {
+export interface EnvironmentOptions {
+  id: string;
   url: URL;
-  ledCount: 2 | 8;
-  duration: number | undefined;
   localSession: boolean;
   token: string | undefined;
+}
+export interface Options {
+  environments: EnvironmentOptions[];
+  ledCount: 2 | 8;
+  duration: number | undefined;
   liveAnimations: boolean;
   livePower: boolean;
   device: string;
@@ -78,7 +82,12 @@ export function options(args: string[]): Options {
     )
       throw new Error("Invalid config.jsonc object");
     saved = parsed as Record<string, unknown>;
-    if (saved.token && statSync(path).mode & 0o077)
+    if (
+      (saved.token ||
+        (Array.isArray(saved.environments) &&
+          saved.environments.some((entry) => entry?.token))) &&
+      statSync(path).mode & 0o077
+    )
       throw new Error(
         "Config containing a token must have permissions 600 (chmod 600)",
       );
@@ -99,6 +108,7 @@ export function options(args: string[]): Options {
       );
   }
   const allowed = new Set([
+    "environments",
     "url",
     "token",
     "ledCount",
@@ -119,14 +129,14 @@ export function options(args: string[]): Options {
     ...flags,
     ...(consoleOnly ? { livePower: false, liveAnimations: false } : {}),
   };
-  const string = (key: string, fallback?: string): string | undefined => {
-    const value = config[key] ?? fallback;
+  const string = (key: string, source = config): string | undefined => {
+    const value = source[key];
     if (value !== undefined && (typeof value !== "string" || !value.trim()))
       throw new Error(`Invalid ${key}`);
     return value as string | undefined;
   };
-  const boolean = (key: string): boolean => {
-    const value = config[key] ?? false;
+  const boolean = (key: string, source = config): boolean => {
+    const value = source[key] ?? false;
     if (typeof value !== "boolean") throw new Error(`Invalid ${key}`);
     return value;
   };
@@ -142,45 +152,99 @@ export function options(args: string[]): Options {
       duration > 86400)
   )
     throw new Error("Duration must be 1–86400 seconds");
-  let url: URL;
-  try {
-    url = new URL(string("url") ?? "");
-  } catch {
-    throw new Error("Supply a valid T3 URL in config, T3_URL, or --url");
-  }
-  const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
+  const entries = config.environments;
+  if (entries !== undefined && (!Array.isArray(entries) || !entries.length))
+    throw new Error("environments must be a nonempty array");
   if (
-    !(url.protocol === "https:" || (url.protocol === "http:" && loopback)) ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    url.pathname !== "/"
+    entries !== undefined &&
+    ["url", "token", "localSession"].some((key) => key in saved)
   )
     throw new Error(
-      "Use an HTTPS server origin, or HTTP on loopback, without credentials or query parameters",
+      "Use environments or top-level connection settings, not both",
     );
-  const localSession = boolean("localSession");
-  const token = string("token");
-  if (localSession && (!loopback || token))
-    throw new Error(
-      "Local sessions require loopback and no saved or environment token",
-    );
-  if (!localSession && !token)
-    throw new Error(
-      "Supply a token in config or T3_TOKEN, or use --local-session",
-    );
-  if (localSession && (duration === undefined || duration > 300))
-    throw new Error(
-      "Temporary local sessions require --duration up to 300 seconds; use your own token for continuous operation",
-    );
+  if (
+    Array.isArray(entries) &&
+    entries.length > 1 &&
+    (process.env.T3_URL ||
+      process.env.T3_TOKEN ||
+      "url" in flags ||
+      "localSession" in flags)
+  )
+    throw new Error("Connection overrides require a single environment");
+  const ids = new Set<string>();
+  const origins = new Set<string>();
+  const environments = (
+    Array.isArray(entries) ? entries : [{ id: "local", ...config }]
+  ).map((entry: unknown): EnvironmentOptions => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry))
+      throw new Error("Invalid environment entry");
+    const source = entry as Record<string, unknown>;
+    if (
+      entries !== undefined &&
+      Object.keys(source).some(
+        (key) => !["id", "url", "token", "localSession"].includes(key),
+      )
+    )
+      throw new Error("Unknown environment key");
+    const connection =
+      entries !== undefined && Array.isArray(entries) && entries.length === 1
+        ? {
+            ...source,
+            ...(process.env.T3_URL ? { url: process.env.T3_URL } : {}),
+            ...(process.env.T3_TOKEN ? { token: process.env.T3_TOKEN } : {}),
+            ...flags,
+          }
+        : source;
+    const id = string("id", source);
+    if (!id || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(id) || ids.has(id))
+      throw new Error(
+        "Environment IDs must be unique, 1–64 letters, digits, underscores or hyphens",
+      );
+    ids.add(id);
+    let url: URL;
+    try {
+      url = new URL(string("url", connection) ?? "");
+    } catch {
+      throw new Error("Supply a valid T3 URL in config, T3_URL, or --url");
+    }
+    const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
+    if (
+      !(url.protocol === "https:" || (url.protocol === "http:" && loopback)) ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      url.pathname !== "/"
+    )
+      throw new Error(
+        "Use an HTTPS server origin, or HTTP on loopback, without credentials or query parameters",
+      );
+    if (origins.has(url.origin))
+      throw new Error("Duplicate environment origin");
+    origins.add(url.origin);
+    const localSession = boolean("localSession", connection);
+    const token = string("token", connection);
+    if (localSession && (!loopback || token))
+      throw new Error(
+        "Local sessions require loopback and no saved or environment token",
+      );
+    if (!localSession && !token)
+      throw new Error(
+        "Supply a token in config or T3_TOKEN, or use --local-session",
+      );
+    if (localSession && (duration === undefined || duration > 300))
+      throw new Error(
+        "Temporary local sessions require --duration up to 300 seconds; use your own token for continuous operation",
+      );
+    return { id, url, localSession, token };
+  });
+  if (environments.filter((environment) => environment.localSession).length > 1)
+    throw new Error("Only one temporary local session is supported");
   const animationDir = string("animationDir") ?? bundledAnimations;
   return {
-    url,
+    environments,
     ledCount,
     duration,
-    localSession,
-    token,
     liveAnimations: boolean("liveAnimations"),
     livePower: boolean("livePower"),
     device: string("device") ?? "/Volumes/SidePulse",

@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import type { Options } from "./config";
+import type { EnvironmentOptions } from "./config";
 
 const decodeIssued = Schema.decodeUnknownSync(
   Schema.Struct({ sessionId: Schema.String, token: Schema.String }),
@@ -37,7 +37,7 @@ function cli(args: string[]) {
       new Error("T3 credential command failed; inspect the CLI separately"),
   });
 }
-export function credentials(config: Options) {
+export function credentials(config: EnvironmentOptions) {
   if (!config.localSession)
     return config.token
       ? Effect.succeed(config.token)

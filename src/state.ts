@@ -13,6 +13,14 @@ export interface Intent {
   power: Power;
   health: "synchronizing" | "live" | "disconnected";
   activeThreads: number;
+  environments: EnvironmentIntent[];
+}
+export interface EnvironmentIntent {
+  id: string;
+  health: Intent["health"];
+  activeThreads: number;
+  confirmed: boolean;
+  power: Power;
 }
 const workingStates = new Set(["preparing", "starting", "running", "waiting"]);
 const knownStates = new Set([
@@ -40,35 +48,33 @@ const userVisible = (t: Thread) =>
   !t.lineage.sideChat &&
   !t.delegatedFrom;
 
-/** One environment for the local MVP. No conversation bodies or persistent history. */
+/** One independent stream cache. No conversation bodies or persistent history. */
 export class ActivityState {
   threads = new Map<string, Thread>();
   sequence: number | undefined;
   health: Intent["health"] = "synchronizing";
   private seen = new Set<string>();
-  private completionUntil = 0;
-  private finalCompletion = false;
   private lastPower: Power = "unknown";
+  private uncertainSince: number | undefined;
 
-  constructor(readonly completionMs: number) {}
+  constructor(
+    readonly id: string,
+    private readonly completed: (now: number) => void,
+  ) {}
 
-  completionWritten(now: number) {
-    // Allow a full playback after transport acknowledgement, not event receipt.
-    if (this.completionUntil > 0)
-      this.completionUntil = now + this.completionMs;
-  }
-
-  connecting() {
+  connecting(now = performance.now()) {
+    this.summary(now);
     this.health = "synchronizing";
-    this.completionUntil = 0;
+    this.uncertainSince ??= now;
   }
-  disconnected() {
+  disconnected(now = performance.now()) {
+    this.summary(now);
     this.health = "disconnected";
-    this.completionUntil = 0;
+    this.uncertainSince ??= now;
   }
-  resetCursor() {
+  resetCursor(now = performance.now()) {
     this.sequence = undefined;
-    this.connecting();
+    this.connecting(now);
   }
 
   private remember(t: Thread) {
@@ -84,13 +90,14 @@ export class ActivityState {
 
   apply(event: ShellEvent, now: number): void {
     if (event.kind === "snapshot-required") {
-      this.resetCursor();
+      this.resetCursor(now);
       return;
     }
     if (event.kind === "synchronized") {
       if (this.sequence === undefined)
         throw new Error("Synchronization arrived without a snapshot");
       this.health = "live";
+      this.summary(now);
       return;
     }
     if (event.kind === "snapshot") {
@@ -103,7 +110,6 @@ export class ActivityState {
       );
       for (const t of this.threads.values()) this.remember(t);
       this.sequence = event.snapshot.snapshotSequence;
-      this.completionUntil = 0;
       return;
     }
     if (this.sequence === undefined)
@@ -135,13 +141,11 @@ export class ActivityState {
       visible(t);
     this.remember(t);
     this.threads.set(t.id, t);
-    if (completed && now >= this.completionUntil) {
-      this.completionUntil = now + this.completionMs;
-      this.finalCompletion = ![...this.threads.values()].some(isWorking);
-    }
+    this.summary(now);
+    if (completed) this.completed(now);
   }
 
-  intent(now: number): Intent {
+  summary(now: number): EnvironmentIntent {
     const all = [...this.threads.values()];
     const activeThreads = all.filter(isWorking).length;
     const unknown = all.some(
@@ -150,13 +154,97 @@ export class ActivityState {
         (t.activityRunStatus != null &&
           !workingStates.has(t.activityRunStatus)),
     );
-    // Preserve the last confirmed request through an outage; never infer idle.
-    // This is a console-only policy, not yet safe for unattended live output.
-    if (this.health === "live" && !unknown)
+    const confirmed = this.health === "live" && !unknown;
+    if (confirmed) {
       this.lastPower = activeThreads ? "working" : "idle";
-    const base = { power: this.lastPower, health: this.health, activeThreads };
-    if (this.health !== "live" || unknown)
+      this.uncertainSince = undefined;
+    } else this.uncertainSince ??= now;
+    return {
+      id: this.id,
+      health: this.health,
+      activeThreads,
+      confirmed,
+      power: confirmed
+        ? this.lastPower
+        : this.lastPower === "working" &&
+            now - (this.uncertainSince ?? now) < 30_000
+          ? "working"
+          : "unknown",
+    };
+  }
+}
+
+/** One completion deadline and two independent outputs across all environments. */
+export class AggregateState {
+  readonly environments: Map<string, ActivityState>;
+  private completionUntil = 0;
+  private finalCompletion = false;
+
+  constructor(
+    ids: string[],
+    readonly completionMs: number,
+  ) {
+    this.environments = new Map(
+      ids.map((id) => [
+        id,
+        new ActivityState(id, (now) => this.completed(now)),
+      ]),
+    );
+  }
+
+  private completed(now: number) {
+    const summaries = [...this.environments.values()].map((state) =>
+      state.summary(now),
+    );
+    if (summaries.some((summary) => !summary.confirmed)) return;
+    if (now >= this.completionUntil)
+      this.completionUntil = now + this.completionMs;
+    this.finalCompletion = summaries.every(
+      (summary) => summary.activeThreads === 0,
+    );
+  }
+
+  completionWritten(now: number) {
+    // Allow a full playback after transport acknowledgement, not event receipt.
+    if (this.completionUntil > 0)
+      this.completionUntil = now + this.completionMs;
+  }
+
+  intent(now: number): Intent {
+    const environments = [...this.environments.values()].map((state) =>
+      state.summary(now),
+    );
+    const confirmed = environments.every(
+      (environment) => environment.confirmed,
+    );
+    const activeThreads = environments.reduce(
+      (sum, environment) => sum + environment.activeThreads,
+      0,
+    );
+    const power: Power = environments.some(
+      (environment) => environment.power === "working",
+    )
+      ? "working"
+      : confirmed
+        ? "idle"
+        : "unknown";
+    const health: Intent["health"] = environments.some(
+      (environment) => environment.health === "disconnected",
+    )
+      ? "disconnected"
+      : environments.some(
+            (environment) => environment.health === "synchronizing",
+          )
+        ? "synchronizing"
+        : "live";
+    const base = { power, health, activeThreads, environments };
+    if (!confirmed) {
+      this.completionUntil = 0;
       return { ...base, animation: "purple-idle" };
+    }
+    const all = [...this.environments.values()].flatMap((state) => [
+      ...state.threads.values(),
+    ]);
     const current = all.filter(visible);
     if (current.some((t) => t.pendingRuntimeRequest !== null)) {
       this.completionUntil = 0;

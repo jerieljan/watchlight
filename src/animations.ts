@@ -88,7 +88,9 @@ export class AnimationOutput {
         Effect.uninterruptible,
       );
       self.previous = animation;
-      console.error(`LED write accepted: ${animation}`);
+      console.error(
+        `${new Date().toISOString()} LED write accepted: ${animation}`,
+      );
       return true;
     });
   }

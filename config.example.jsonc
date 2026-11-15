@@ -7,8 +7,19 @@
   // This controller needs a bearer token. Issue one directly with:
   // t3 auth session issue --scope orchestration:read --label sidepulse-t3code --ttl 30d --token-only
   // Paste that output into "token" in your private config. Renew before expiry.
-  "url": "http://127.0.0.1:3773/",
-  "token": "REPLACE_WITH_YOUR_TOKEN",
+  "environments": [
+    {
+      "id": "local",
+      "url": "http://127.0.0.1:3773/",
+      "token": "REPLACE_WITH_YOUR_TOKEN",
+    },
+    // Add more entries with unique IDs, origins, and server-specific tokens:
+    // {
+    //   "id": "remote",
+    //   "url": "https://t3.example.invalid/",
+    //   "token": "REPLACE_WITH_REMOTE_TOKEN",
+    // },
+  ],
   "liveAnimations": true,
   "livePower": true,
   // Defaults shown here; these two keys can be omitted.

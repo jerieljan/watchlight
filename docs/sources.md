@@ -92,3 +92,9 @@ Reference for device programs if direct output becomes the selected approach. No
 ## Bundled animation provenance — 2026-11-15
 
 Copied the selected two/eight-LED cyan-roll, lid-open, ember-idle and purple-idle programs, plus amber-pulse and immediate-off, from the previously identified installed Sidepulse package. Its MIT license, copyright 2026 Peter Kuhar, is preserved at `assets/animations/LICENSE`. These are the stock files previously used for supervised checks, now independent of the installed Python package location.
+
+## Multiple subscriptions and Effect cleanup — 2026-11-15
+
+No new remote-server or upstream protocol verification was performed for the multi-environment implementation. It reuses the protocol-2 interfaces already observed locally. In-memory loopback servers exercised two independent subscriptions, sequence resume, and rejection of incompatible capabilities; these simulations do not establish remote installed-version compatibility or delegation semantics.
+
+The installed Effect 4.1.4 `src/internal/effect.ts` implementation of `callbackOptions`/`asyncFinalizer` runs the returned callback cleanup on interruption, not on an ordinary resumed failure. A simulated incompatible stream exposed an unclosed heartbeat/socket on that path. Explicit failure cleanup in `src/connection.ts` now closes them before retry or isolation. Repeated launcher subprocess checks verified natural, bounded shutdown after authentication rejection, protocol rejection, and reconnect.

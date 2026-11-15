@@ -1,5 +1,87 @@
 # Handoff
 
+## User-confirmed remote subagents — 2026-11-15
+
+The user ran the supplied prompt in a remote-targeted session and reported success. The parent returned all three subagent results: A START `03:39:53Z`, END `03:40:23Z` (30 seconds); B START `03:39:56Z`, END `03:40:56Z` (60 seconds); C START `03:39:58Z`, END `03:41:28Z` (90 seconds), all on 2026-11-15 UTC. These timestamps show overlapping execution, with all three started before A finished and the parent collecting all three results.
+
+This is user-reported validation of the remote parent/native-subagent scenario. The user did not separately enumerate light transitions or notification counts, and controller logs and power acknowledgements were not inspected for this check. Do not infer exact child-notification suppression or power-release timing from the returned timestamps alone. This did not exercise cross-environment delegation: the parent and children ran within the remote environment, and Linked environments remains disabled. No additional tasks, controller changes, or credential actions were performed in this follow-up.
+
+## Simultaneous local/remote activity — 2026-11-15
+
+The user keeps T3's Labs Linked environments feature disabled for stability/security reasons until it becomes a regular feature. Do not enable it or attempt linked-environment delegation. Remote checks are initiated manually by the user in a remote-targeted session. Cross-environment delegation validation is deferred under this constraint; independent environment subscriptions do not require that feature.
+
+Ran a local foreground command in this conversation: UTC START `03:34:19Z`, one 150-second wait, END `03:36:49Z`. The user manually initiated the supplied 90-second remote prompt. Read-only inspection of the existing project controller's Rex output confirmed both environments synchronized and active: local one plus remote one at `03:34:40.837Z`. The remote transitioned to zero active while local remained one at `03:36:17.334Z`. The controller selected completion with aggregate power still working, logged an accepted lid-open write at `03:36:17.477Z`, selected rolling at `03:36:18.635Z`, and logged accepted cyan-roll at `03:36:18.757Z`. Working power acknowledgements continued throughout, including at `03:36:20.158Z` and `03:36:30.166Z`.
+
+This confirms live aggregation and remote partial completion returning to local working without releasing the power request. On the following turn, the user confirmed that the lights behaved as expected, covering partial completion returning to rolling and final completion to off. This completes the simultaneous local/remote display check. The remote command's own timestamps were not read. Final idle power delivery was not separately inspected after the prior response; visual off alone does not prove power release or sleep. No controller restart, settings changes, credential issuance, or manual output/power commands were performed. The continuous controller remains running.
+
+Next: optional checks of final idle power delivery, remote-only power, local-first completion with remote work remaining, outage/recovery, and mixed-version behavior when requested. Cross-environment delegation stays deferred while Linked environments is disabled. The intermittent early-darkness issue remains deferred.
+
+## User-confirmed remote smoke check — 2026-11-15
+
+The user applied the new private JSONC configuration, added one remote Mac mini, and reported that a newly created thread targeting that remote worked with timely display behavior. The user reports the runtime remains ongoing in Rex. This is user-observed evidence for a basic remote activity check; logs, precise timing, output acknowledgements, and installed remote version were not independently inspected in this follow-up. No credentials, connection configuration, or machine topology are recorded here.
+
+The user explicitly deferred the intermittent early-darkness issue below until recurrence, stronger debugging, or reliable reproduction steps. It remains unresolved; do not continue investigating it without new evidence or a request. No controller restart, configuration change, hardware action, or further live check was performed in this follow-up.
+
+Next: controlled simultaneous local/remote work and cross-environment delegation validation, including partial/final completion and continued power during remaining work. Outage/recovery, mixed versions, and remote-only power behavior remain separate checks. The basic remote setup/check supersedes the earlier instruction to configure the first remote before proceeding.
+
+## Reported early darkness during implementation — 2026-11-15
+
+The user observed completion lights followed by darkness roughly seven or eight minutes into the multi-environment implementation, while the conversation was still working around task two of three, after a weather query. They subsequently confirmed rolling and prompting lights were working again. Treat this as an unresolved observation; recovery does not establish its cause.
+
+Read the referenced weather thread through T3: it completed at `01:57:10.579Z`. This conversation's implementation run was active from `01:51:14.325Z` until `02:00:42.782Z`. Inspected only the matching project controller pane in Rex. The original launcher/worker were still running the single-environment version. Its uninterrupted log contains working counts, partial completion followed by accepted cyan-roll writes, final completion/idle/off, and renewed working/amber/working during investigation. No disconnect, controller shutdown, or error appeared in that interval; no off command appears between the implementation's working-start sequence and its final completion. Existing log records have no timestamps, so exact correlation to the reported early darkness cannot be established. Successful write acknowledgement does not prove sustained physical playback.
+
+The implementation checks used console-only subprocesses and a process-local fake Sidepulse transport; they did not issue hardware writes or real power reports. The live controller was not restarted or signalled by those checks or this investigation. A read-only device listing still found the Pro mounted. Added UTC timestamps to intent/shutdown records, acknowledged power reports, and accepted LED-write diagnostics for future correlation. Formatting, lint, types, and diff whitespace checks pass; a direct console check confirmed valid UTC timestamps without breaking duplicate-intent suppression. These changes require a controller restart to take effect; private configuration and live process remain untouched. No lifecycle workaround or speculative activity grace period was added. Next: correlate any recurrence with timestamped desired state and accepted writes after restart, before assigning a state/protocol or device-output cause.
+
+## Multi-environment implementation — 2026-11-15
+
+Implemented the user's accepted multi-environment design and power policy. Private JSONC now accepts `environments` entries with unique IDs, origins, and server-specific read-only credentials. Existing top-level connection configuration remains supported as one environment. Connection overrides apply only to a single configured environment; ambiguous multi-environment overrides, duplicate IDs/origins, invalid entries, and insecure nested-token files are rejected. Output settings remain global. The launcher resolves credentials and transfers all connections to its worker over IPC; it retains ownership of temporary local-session revocation.
+
+Each environment has an independent subscription, cache, sequence cursor, replay suppression, synchronization status, and reconnect backoff. Authentication/protocol failures leave only that environment unavailable until configuration is fixed and the controller restarted. One shared completion deadline handles partial/final completion across environments, with existing attention/error priority and internal-child suppression. Unknown state takes display priority and suppresses completion playback until all inputs are confirmed.
+
+Confirmed active work in any synchronized environment retains power without a maximum duration, including when another environment is unavailable. Each uncertain environment contributes its last confirmed working state for thirty seconds; retries do not extend that deadline. When no working contribution remains, incomplete visibility clears our scope without asserting idle. Only confirmed idle across all configured environments sends idle. Power no longer treats a purple display as sufficient reason to release a claim supported by healthy activity elsewhere.
+
+Fixed a pre-existing socket/heartbeat leak exposed by terminal stream rejection: Effect callback cancellation cleanup does not run on an ordinary resumed failure, so the connection now explicitly cleans up before reporting failure. This also prevents failed/retried connections from retaining timers after shutdown. Stop callbacks now explicitly remove signal listeners and clear the worker's duration timer when shutdown is requested, rather than leaving a long duration timer alive after SIGTERM.
+
+Validation: `bun run check` and `git diff --check` pass. Direct in-memory checks covered environment-separated identities, partial/final completion and acknowledged playback timing, new work, replay suppression, delegated-child suppression, pending input, failure, background work, long healthy runs, staggered outage deadlines, retry without deadline reset, and synchronized recovery. Simulated Sidepulse delivery confirmed working refresh and clear without issuing real reports. Temporary private configuration checks covered legacy/new formats, overrides, validation, nested-token permissions, and bounded local-session requirements. Loopback HTTP/WebSocket servers exercised the real launcher/worker with two streams, partial/final completion to idle/off, isolated permission and incompatible-protocol failures, cursor resume, secret-free diagnostics, socket closure, natural bounded shutdown, and lock cleanup. Check scripts ran from standard input; no new test files or test suite were added. Temporary configurations were removed.
+
+The user's private configuration and running Rex controller were not changed or restarted. No hardware commands, real power reports, temporary credential issuance, remote connections, service changes, or commits were performed. Existing uncommitted README/handoff updates were preserved. README and the example describe configuration migration; restart remains required to load the implementation/configuration.
+
+An additional launcher subprocess check configured a sixty-second duration, let both simulated environments reject credentials, then sent SIGTERM. It exited promptly with code zero and released the lock, confirming that unavailable environments and the duration timer do not delay signal shutdown.
+
+Next: configure private read-only credentials/origins for the desired remote environments and restart the existing controller when the user is ready. Then validate live multi-environment aggregation and cross-environment delegation, including actual parent/child fields, outages/recovery, and mixed installed versions. Those live scenarios are not established by the simulations. This supersedes the earlier queue entry that multi-environment support itself remained unimplemented. Service installation and unattended deployment remain later steps.
+
+## Follow-up queue and subagent check — 2026-11-15
+
+The user queued multi-environment support and cross-environment delegation validation after the local subagent check. These are explicit follow-up tasks, not implemented capabilities. Add multiple configured read-only subscriptions and combined display/power state before validating cross-environment aggregation and delegation scenarios. Remote credentials/connectivity and mixed versions need validation in that phase.
+
+The user authorized a new parent thread to spawn three same-environment native subagents with 30-, 60-, and 90-second waits and `date` output. The completed parent returned A `00:25:57Z–00:26:27Z`, B `00:26:02Z–00:27:02Z`, and C `00:26:06Z–00:27:36Z`, then completed at `00:27:40.641Z`. It collected all three results before finishing.
+
+The user observed two notifications, approximately 1:03 and 2:37 after their request, and ended observation at 2:44. The first was this conversation's launch-turn completion; the second was the parent completing. The Rex log confirms top-level active counts `2 → 1 → 0`, a partial completion followed by resumed rolling, uninterrupted working power reports while the parent remained active, and final completion/idle/off delivery. No additional child-completion animation appeared in that interval. This validates the awaited native-subagent scenario in one environment; detached background tasks and cross-environment delegation remain distinct scenarios.
+
+Next: multi-environment support, then cross-environment delegation validation as queued above. The user's controller remains running; no temporary credential or settings changes were needed.
+
+## Three concurrent threads — 2026-11-15
+
+The user authorized three top-level `codex/gpt-6-luna` threads with 30-, 90-, and 150-second waits. All three commands started at `00:12:00Z`; their end timestamps were `00:12:30Z`, `00:13:30Z`, and `00:14:30Z`. T3 marked those runs completed at `00:12:32.281Z`, `00:13:32.306Z`, and `00:14:32.788Z`. This conversation's launch turn completed earlier at `00:12:11.486Z`, following the user's request at `00:11:33.549Z`.
+
+The user reported successful behavior and four observed notifications at approximately 40 seconds, 1:01, 2:01, and 3:06 from their request. Their approximate observations align in order with this conversation finishing, followed by the three timed threads. The final timed-thread completion is also global completion; there is no separate all-done notification.
+
+The Rex controller log confirms active-thread counts `4 → 3 → 2 → 1 → 0`. Each partial completion wrote `lid-open`, then resumed `cyan-roll`, while power stayed working. Final completion produced an acknowledged idle power report, accepted `lid-open`, then accepted `immediate-off`. This validates local concurrent top-level completion behavior and final idle delivery with live outputs. Parent/child background-work accounting, live failure recovery, and remote aggregation remain separate checks.
+
+The user's controller remains running. No temporary credentials, settings changes, new test files, or commits were needed. Next: parent/child background-work validation when requested, followed by remote integration. This supersedes the next step to validate concurrent top-level threads below.
+
+## Live launcher and closed-lid check — 2026-11-15
+
+The user configured private JSONC and started `bun run start` in Rex with live animations and power reporting. Inspected that existing process rather than launching a second controller. Startup reconciliation, synchronized state, accepted LED writes, and acknowledged working/idle power reports were visible in its terminal. The MacBook reported battery power at 77% before the check.
+
+Launched one user-requested top-level T3 thread on `codex/gpt-6-luna` to print UTC timestamps around a single 60-second wait, without adding sleep-prevention commands. It recorded START `2026-11-15T00:05:14Z` and END `2026-11-15T00:06:14Z`, and T3 marked the run completed at `00:06:15.712Z`. The user closed the lid while rolling LEDs showed, observed the rolling animation continue, then observed the completion animation and heard T3 Desktop's usual notification sound together. They reopened immediately after completion, approximately 62 seconds later, rather than waiting 90 seconds.
+
+This confirms a short local task completed on battery with the lid closed under the current setup. Controller output also shows final active-thread count zero, an acknowledged idle report, and accepted completion/off writes before this follow-up. The user did not separately confirm the final off state. Other system sleep assertions were present before the check, so this does not isolate Sidepulse as the sole cause of wakefulness. Post-completion closed-lid sleep, longer battery operation, and live failure recovery remain unverified.
+
+The user's continuous Rex controller remains running; it was not replaced or stopped. No temporary credentials were issued and no power settings were changed. The final idle report released the activity request between turns; this follow-up itself creates new T3 activity.
+
+Next: validate controlled concurrent/background-work transitions, then remote environment configuration and aggregation when requested. The short closed-lid check is complete; longer/post-completion checks and hardware crash cleanup remain separate work. Service installation and unattended deployment remain unauthorized. This section supersedes the earlier next step to supply a token and the deferral of all closed-lid checks.
+
 ## Local reliability and saved configuration — 2026-11-15
 
 This section supersedes earlier bounded-only launcher requirements and next steps about credential renewal. The user chose manual credential management and deferred closed-lid/concurrent-work checks and remote connections.

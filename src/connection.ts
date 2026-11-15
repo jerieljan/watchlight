@@ -93,9 +93,18 @@ export function connect(
       let subscribed = false;
       let lastMessage = performance.now();
       const started = lastMessage;
+      let heartbeat: ReturnType<typeof setInterval> | undefined;
+      const cleanup = () => {
+        ended = true;
+        if (heartbeat) clearInterval(heartbeat);
+        ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+        ws.close();
+      };
       const finish = (error: ConnectionError) => {
         if (ended) return;
-        ended = true;
+        // Callback cleanup runs on interruption, not on a resumed failure.
+        // Close failed sockets and heartbeats before retrying or isolating them.
+        cleanup();
         state.disconnected();
         changed();
         resume(Effect.fail(error));
@@ -134,7 +143,7 @@ export function connect(
               if (frame.requestId === "1" && !subscribed) {
                 const config = decodeConfig(value);
                 console.error(
-                  `T3 ${config.config.environment.serverVersion}; protocol 2; read-only activity stream`,
+                  `[${state.id}] T3 ${config.config.environment.serverVersion}; protocol 2; read-only activity stream`,
                 );
                 send({
                   _tag: "Request",
@@ -173,7 +182,7 @@ export function connect(
       };
       ws.onerror = () => finish(safeFailure("T3 socket error"));
       ws.onclose = () => finish(safeFailure("T3 socket closed"));
-      const heartbeat = setInterval(() => {
+      heartbeat = setInterval(() => {
         const now = performance.now();
         if (state.health !== "live" && now - started > 15_000) {
           finish(safeFailure("T3 synchronization timed out"));
@@ -181,12 +190,7 @@ export function connect(
           finish(safeFailure("T3 heartbeat timed out"));
         } else if (ws.readyState === WebSocket.OPEN) send({ _tag: "Ping" });
       }, 5_000);
-      return Effect.sync(() => {
-        ended = true;
-        clearInterval(heartbeat);
-        ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
-        ws.close();
-      });
+      return Effect.sync(cleanup);
     });
   });
 }
@@ -208,7 +212,9 @@ export function follow(
       if (!result.failure.retryable) return yield* Effect.fail(result.failure);
       if (performance.now() - started > 30_000) attempts = 0;
       const delay = Math.min(30_000, 500 * 2 ** Math.min(attempts++, 6));
-      console.error(`${result.failure.message}; reconnecting in ${delay} ms`);
+      console.error(
+        `[${state.id}] ${result.failure.message}; reconnecting in ${delay} ms`,
+      );
       yield* Effect.sleep(delay);
     }
   });

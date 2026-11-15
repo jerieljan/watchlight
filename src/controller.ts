@@ -1,34 +1,37 @@
 import { Effect } from "effect";
 import { AnimationOutput } from "./animations";
 import type { Options } from "./config";
-import { credentials } from "./credentials";
 import { follow } from "./connection";
 import { ConsoleOutput } from "./output";
 import { PowerOutput } from "./power";
-import { ActivityState } from "./state";
+import { AggregateState } from "./state";
 
 export async function runController(config: Options) {
   const stop = Effect.callback<void>((resume) => {
-    const end = () => resume(Effect.void);
-    process.once("SIGINT", end);
-    process.once("SIGTERM", end);
-    process.once("disconnect", end);
-    if (!process.connected) end();
-    const timer =
-      config.duration === undefined
-        ? undefined
-        : setTimeout(end, config.duration * 1000);
-    return Effect.sync(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const cleanup = () => {
       if (timer) clearTimeout(timer);
       process.off("SIGINT", end);
       process.off("SIGTERM", end);
       process.off("disconnect", end);
-    });
+    };
+    const end = () => {
+      cleanup();
+      resume(Effect.void);
+    };
+    process.once("SIGINT", end);
+    process.once("SIGTERM", end);
+    process.once("disconnect", end);
+    timer =
+      config.duration === undefined
+        ? undefined
+        : setTimeout(end, config.duration * 1000);
+    if (!process.connected) end();
+    return Effect.sync(cleanup);
   });
 
   const program = Effect.scoped(
     Effect.gen(function* () {
-      const token = yield* credentials(config);
       const output = yield* Effect.acquireRelease(
         Effect.sync(
           () =>
@@ -40,7 +43,10 @@ export async function runController(config: Options) {
         ),
         (writer) => Effect.sync(() => writer.close()),
       );
-      const state = new ActivityState(config.ledCount === 2 ? 810 : 1150);
+      const state = new AggregateState(
+        config.environments.map((environment) => environment.id),
+        config.ledCount === 2 ? 810 : 1150,
+      );
       const power = config.livePower
         ? yield* Effect.acquireRelease(
             Effect.sync(() => new PowerOutput()),
@@ -98,7 +104,28 @@ export async function runController(config: Options) {
           yield* Effect.sleep(25);
         }),
       );
-      yield* Effect.all([follow(config.url, token, state, changed), render], {
+      const subscriptions = config.environments.map((environment) => {
+        const activity = state.environments.get(environment.id);
+        if (!activity || !environment.token)
+          throw new Error("Missing environment state or credential");
+        return follow(
+          environment.url,
+          environment.token,
+          activity,
+          changed,
+        ).pipe(
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              activity.disconnected();
+              changed();
+              console.error(
+                `[${environment.id}] ${error.message}; environment unavailable; fix configuration or credentials and restart`,
+              );
+            }),
+          ),
+        );
+      });
+      yield* Effect.all([...subscriptions, render], {
         concurrency: "unbounded",
       });
     }),
