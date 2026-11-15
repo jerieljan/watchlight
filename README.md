@@ -75,3 +75,9 @@ Earlier supervised hardware checks verified local cross-session activity, comple
 Live checks also confirmed three concurrent top-level threads: partial completions resumed rolling while power stayed working; the final completion sent idle and off. A parent awaiting three native subagents produced one parent completion without separate child flashes. Multi-environment support is implemented; direct runtime checks cover combined completion/power, separate outage deadlines, configuration compatibility, and simulated multi-server streams with authentication/protocol failures and reconnect. Live simultaneous local/remote work confirmed remote completion returning to local rolling while power stayed working; the user confirmed the physical partial/final completion behavior. The user also reported a successful remote parent with three overlapping native subagents. Cross-environment delegation is deferred while Labs Linked environments remains disabled. Remote-only power, live outage/recovery, mixed installed versions, detached background tasks, longer/post-completion closed-lid checks, physical lid animations, service installation, and unattended deployment remain unvalidated or deferred.
 
 See [design](docs/design.md), [handoff](docs/handoff.md), and [source evidence](docs/sources.md).
+
+With live animations enabled, each utility start plays the purple/orange Ball Bounce once for about
+4.72 seconds, clears the LEDs, and then begins normal activity monitoring. This
+provides a visible startup check and clears the previous display. Reconnects do
+not replay it. Custom animation directories need `startup-ball-bounce-2.LED` and
+`startup-ball-bounce-8.LED` for their supported LED counts.

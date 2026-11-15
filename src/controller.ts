@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { AnimationOutput } from "./animations";
+import { AnimationOutput, startupDurationMs } from "./animations";
 import type { Options } from "./config";
 import { follow } from "./connection";
 import { ConsoleOutput } from "./output";
@@ -86,6 +86,11 @@ export async function runController(config: Options) {
                 ),
             )
           : undefined;
+      if (animations) {
+        yield* animations.write("startup-ball-bounce");
+        yield* Effect.sleep(startupDurationMs);
+        yield* animations.write("immediate-off");
+      }
       const changed = () => output.write(state.intent(performance.now()));
       const recovery = new RecoverySignals();
       yield* Effect.acquireRelease(

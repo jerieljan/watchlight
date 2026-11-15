@@ -1,3 +1,15 @@
+# Ball Bounce fade and commit — 2026-11-15
+
+Added a 900 ms ease-out fade after the supplied two-second hold for both LED counts. Startup now reserves 4,720 ms. Formatting, lint, TypeScript, whitespace checks and CLI dry runs passed. Startup changes are prepared for commit; earlier locality changes remain uncommitted. No live device output or restart performed.
+
+# Ball Bounce startup — 2026-11-15
+
+Replaced rainbow with the user's Ball Bounce. Eight LEDs retain the supplied sequence with repeat replaced by off; two LEDs use an alternating adaptation. Playback waits 3,820 ms after acknowledgement before explicit off and normal monitoring. Updated custom asset names and documentation. Formatting, lint, TypeScript and both installed CLI dry runs passed. Physical appearance remains unverified. No live writes, controller restart, credential or power changes, new test files, or commit. Restart to load it. This supersedes the rainbow entry below.
+
+# Startup rainbow implemented — 2026-11-15
+
+Added finite rolling rainbow startup programs for eight and two LEDs. Live worker startup waits 2,400 ms after acknowledgement, explicitly clears output, then begins subscriptions and rendering. Existing shutdown cleanup covers interruption. Console-only mode and reconnects do not play it. Custom directories require the matching startup asset. Formatting, lint, TypeScript, and whitespace checks passed. Installed CLI dry runs accepted both assets; physical timing and appearance remain unverified. No live output, restart, credential action, power report, service change, new test file, or commit performed. Restart the controller to load this change.
+
 # Handoff
 
 ## Beyond-MVP feasibility exploration — 2026-11-15

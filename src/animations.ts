@@ -5,7 +5,11 @@ import { animationFile } from "./output";
 import { sidepulseCommand as command } from "./sidepulse";
 import type { Animation } from "./state";
 
-const presets: Animation[] = [
+type Program = Animation | "startup-ball-bounce";
+export const startupDurationMs = 4720;
+
+const presets: Program[] = [
+  "startup-ball-bounce",
   "cyan-roll",
   "lid-open",
   "immediate-off",
@@ -18,10 +22,10 @@ const devices = Schema.decodeUnknownSync(
 );
 
 export class AnimationOutput {
-  private previous: Animation | undefined;
+  private previous: Program | undefined;
   private constructor(
     readonly device: string,
-    readonly programs: Map<Animation, string>,
+    readonly programs: Map<Program, string>,
   ) {}
 
   static open(device: string, directory: string, ledCount: 2 | 8) {
@@ -67,7 +71,7 @@ export class AnimationOutput {
     });
   }
 
-  write(animation: Animation) {
+  write(animation: Program) {
     const self = this;
     return Effect.gen(function* () {
       if (self.previous === animation) return false;
