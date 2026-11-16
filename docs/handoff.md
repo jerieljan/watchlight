@@ -1,3 +1,7 @@
+# Desktop app startup recovery — 2026-11-15
+
+Reduced the transient reconnect ceiling from five minutes to ten seconds for all environments. Opening T3 does not itself emit a network/wake recovery signal, so the prior policy could leave startup waiting for minutes. Prolonged outages now wait 5–10 seconds between attempts; request and synchronization timeouts can add time. Stable-session reset, recovery signals, terminal rejection, and power policy are unchanged. No new test files, live output, controller restart, credentials, service changes, or commit. Restart the utility to load the change.
+
 # Ball Bounce fade and commit — 2026-11-15
 
 Added a 900 ms ease-out fade after the supplied two-second hold for both LED counts. Startup now reserves 4,720 ms. Formatting, lint, TypeScript, whitespace checks and CLI dry runs passed. Startup changes are prepared for commit; earlier locality changes remain uncommitted. No live device output or restart performed.
@@ -11,6 +15,16 @@ Replaced rainbow with the user's Ball Bounce. Eight LEDs retain the supplied seq
 Added finite rolling rainbow startup programs for eight and two LEDs. Live worker startup waits 2,400 ms after acknowledgement, explicitly clears output, then begins subscriptions and rendering. Existing shutdown cleanup covers interruption. Console-only mode and reconnects do not play it. Custom directories require the matching startup asset. Formatting, lint, TypeScript, and whitespace checks passed. Installed CLI dry runs accepted both assets; physical timing and appearance remain unverified. No live output, restart, credential action, power report, service change, new test file, or commit performed. Restart the controller to load this change.
 
 # Handoff
+
+## Locality animation implemented — 2026-11-15
+
+Implemented the user's requested first extension. Each environment accepts `local: true` for this Mac; omitted/false means remote, regardless of ID, URL, or credential mode. The legacy single-server format also accepts this flag. Explicit non-boolean values are rejected. Add the flag to existing local entries before restarting to preserve rolling output. Private configuration was not edited.
+
+Any busy remote environment selects the bundled cyan KITT-style scanner; otherwise local work retains cyan-roll. Idle remote servers do not select scanning. Waiting/background work uses existing activity rules. Unknown, input, errors, and completion retain priority, and completion expiry recomputes the working motion. Sleep prevention and reconnect behavior are unchanged. Locality travels through existing launcher/worker IPC and is included in console environment summaries. Both LED-count assets are loaded by the existing output writer and use its serialized writes and preset deduplication. Custom animation directories must include the matching new scanner asset.
+
+Validation: formatting, lint, TypeScript, and diff whitespace checks passed. Direct runtime checks from standard input exercised flag defaults and validation, legacy config, URL override without locality inference, temporary-credential independence, mixed-format rejection, local-only/remote-only/mixed activity, partial completion returning to local roll, acknowledged completion timing, remote background work, input/error/unknown priority, final completion/off, new remote work interrupting final completion, and unchanged uncertain-power expiry. A process-local fake transport exercised actual asset loading, scanner-to-roll/scanner transitions, duplicate suppression, and off cleanup for both LED counts. No test files or helpers were added. Installed Sidepulse CLI dry runs accepted both programs without sending them; byte/line and forward/reverse position checks passed. These checks do not establish physical bounce timing or hardware playback.
+
+README, example config, and design now describe the migration and behavior. The running controller was not restarted. No live device writes, power reports, credential actions, Crank changes, service changes, or commits were performed. Next: the user tags local entries and restarts the controller, then observes the scanner during remote work. Crank/focus and provider accents remain unimplemented proposals.
 
 ## Beyond-MVP feasibility exploration — 2026-11-15
 

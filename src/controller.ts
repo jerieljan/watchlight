@@ -45,7 +45,7 @@ export async function runController(config: Options) {
         (writer) => Effect.sync(() => writer.close()),
       );
       const state = new AggregateState(
-        config.environments.map((environment) => environment.id),
+        config.environments,
         config.ledCount === 2 ? 4350 : 5030,
       );
       const power = config.livePower

@@ -10,12 +10,14 @@
   "environments": [
     {
       "id": "local",
+      "local": true,
       "url": "http://127.0.0.1:3773/",
       "token": "REPLACE_WITH_YOUR_TOKEN",
     },
     // Add more entries with unique IDs, origins, and server-specific tokens:
     // {
     //   "id": "remote",
+    //   "local": false, // Remote is the default when omitted.
     //   "url": "https://t3.example.invalid/",
     //   "token": "REPLACE_WITH_REMOTE_TOKEN",
     // },

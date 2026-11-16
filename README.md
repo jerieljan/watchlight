@@ -15,7 +15,9 @@ chmod 600 ~/.config/sidepulse-t3code/config.jsonc
 
 Edit the copied file's `environments` array with a unique ID, server URL, and server-specific token for each environment. IDs accept 1–64 letters, digits, underscores, or hyphens and must begin with a letter or digit. Use credentials with only `orchestration:read`. You manage expiry and replacement; restart after editing. Files containing a token, including inside an environment entry, must exclude group/other access. Never put credentials in tracked files or command arguments.
 
-The previous top-level `url`, `token`, and `localSession` settings remain supported as one environment named `local`. Use either that format or `environments`. Duplicate IDs and normalized server origins are rejected. Different aliases for the same server cannot be detected; configure each server once.
+Tag every server that runs on this Mac with `"local": true` inside its environment entry. Omitted `local` or `"local": false` means remote. The flag must be a boolean; locality is never inferred from the ID, URL, or credential type. **When updating an existing config, add `"local": true` to your local entries before restarting** to retain their rolling animation.
+
+The previous top-level `url`, `token`, and `localSession` settings remain supported as one environment named `local`; that format also accepts top-level `"local": true`. The name alone does not mark it local. Use either that format or `environments`. Duplicate IDs and normalized server origins are rejected. Different aliases for the same server cannot be detected; configure each server once.
 
 Then run from this project:
 
@@ -23,7 +25,7 @@ Then run from this project:
 bun run start
 ```
 
-The example enables both live LEDs and sleep prevention. Without those settings, output is console-only. Defaults are `/Volumes/SidePulse`, eight LEDs, and this project's `assets/animations` directory. The bundled Sidepulse programs include their original MIT license.
+The example enables both live LEDs and sleep prevention. Without those settings, output is console-only. Defaults are `/Volumes/SidePulse`, eight LEDs, and this project's `assets/animations` directory. The bundled Sidepulse programs include their original MIT license. A custom `animationDir` must also include `cyan-scanner-2.LED` or `cyan-scanner-8.LED` for the selected LED count; copy the matching new asset from this project's bundle when updating an existing custom directory.
 
 Omit `duration` for continuous operation. Ctrl-C or SIGTERM stops it. This is a foreground launcher; it installs no service and changes no hooks or system settings.
 
@@ -56,11 +58,13 @@ sidepulse report --scope sidepulse-t3code --state clear
 
 ## Activity behavior
 
-Working loops `cyan-roll`. Completion plays `lid-open` once, then resumes working or turns off. Pending input uses `amber-pulse`; errors use `ember-idle`; unknown/disconnected status uses `purple-idle`. Playback timing starts after a successful device write.
+Local-only work loops `cyan-roll`. Any busy remote environment selects `cyan-scanner`, a cyan KITT-style back-and-forth sweep, even while local work also runs. Idle remote environments do not affect the working animation. Background work uses the same locality rule. The two-LED version alternates cyan pulses between its LEDs. Both versions repeat on the device without host frame updates.
+
+Completion plays `lid-open` once, then recomputes whether to resume rolling, scanning, or off. Pending input uses `amber-pulse`; errors use `ember-idle`; unknown/disconnected status uses `purple-idle`. These states and completion retain priority over either working animation. Playback timing starts after a successful device write. The locality flag changes only the working animation; power and reconnect policies remain the same.
 
 Each environment has an independent subscription, sequence cursor, synchronization state, and reconnect backoff. One environment's authentication rejection or incompatible protocol leaves it unavailable while others continue; fix that environment's credentials or compatibility and restart. Diagnostics identify the configured environment ID. An unavailable environment makes the display purple and suppresses completion flashes until all streams confirm current state. Otherwise attention, errors, and completion are evaluated across all environments with one shared completion deadline. Internal delegated/subagent completions remain suppressed; their active work still counts.
 
-Transient reconnect delays grow with random variation to a five-minute ceiling (2.5–5 minutes between attempts during prolonged outages). Thirty seconds of synchronized connectivity resets the delay. One shared five-second check detects interface/address changes and execution gaps longer than fifteen seconds, then wakes pending retries or probes connected sockets. A connected socket is retained if any decoded frame arrives within fifteen seconds; otherwise it reconnects. This samples interface metadata and elapsed time rather than native wake events, so route/DNS-only changes may rely on normal heartbeat recovery. Heartbeats remain every five seconds. Window focus does not control subscriptions.
+Transient reconnect delays grow with random variation to a ten-second ceiling (5–10 seconds between attempts during prolonged outages). Thirty seconds of synchronized connectivity resets the delay. One shared five-second check detects interface/address changes and execution gaps longer than fifteen seconds, then wakes pending retries or probes connected sockets. A connected socket is retained if any decoded frame arrives within fifteen seconds; otherwise it reconnects. This samples interface metadata and elapsed time rather than native wake events, so route/DNS-only changes may rely on normal heartbeat recovery. Heartbeats remain every five seconds. Window focus does not control subscriptions.
 
 Power is independent of display health and completion animations. Any synchronized environment reporting running/waiting work or background tasks retains the working request, even for hours and even if another server is unavailable. An uncertain environment retains its last confirmed working request for thirty seconds. Reconnect attempts do not restart that allowance. After it expires, that environment no longer holds power; if no other environment contributes working, clear our claim without declaring idle or completion. Only synchronized, recognized idle state across every environment sends idle. Initial synchronization never assumes idle. Reports refresh every ten seconds, including during the outage allowance. Recovery republishes synchronized state. Staleness follows connection/synchronization/heartbeat failures rather than time since a task last changed.
 

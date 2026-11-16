@@ -11,6 +11,7 @@ export const startupDurationMs = 4720;
 const presets: Program[] = [
   "startup-ball-bounce",
   "cyan-roll",
+  "cyan-scanner",
   "lid-open",
   "immediate-off",
   "amber-pulse",

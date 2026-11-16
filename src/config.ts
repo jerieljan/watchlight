@@ -13,6 +13,7 @@ export const bundledAnimations = fileURLToPath(
 );
 export interface EnvironmentOptions {
   id: string;
+  local: boolean;
   url: URL;
   localSession: boolean;
   token: string | undefined;
@@ -114,6 +115,7 @@ export function options(args: string[]): Options {
     "ledCount",
     "duration",
     "localSession",
+    "local",
     "liveAnimations",
     "livePower",
     "device",
@@ -157,7 +159,7 @@ export function options(args: string[]): Options {
     throw new Error("environments must be a nonempty array");
   if (
     entries !== undefined &&
-    ["url", "token", "localSession"].some((key) => key in saved)
+    ["url", "token", "localSession", "local"].some((key) => key in saved)
   )
     throw new Error(
       "Use environments or top-level connection settings, not both",
@@ -182,7 +184,7 @@ export function options(args: string[]): Options {
     if (
       entries !== undefined &&
       Object.keys(source).some(
-        (key) => !["id", "url", "token", "localSession"].includes(key),
+        (key) => !["id", "url", "token", "localSession", "local"].includes(key),
       )
     )
       throw new Error("Unknown environment key");
@@ -195,6 +197,8 @@ export function options(args: string[]): Options {
             ...flags,
           }
         : source;
+    const local = source.local === undefined ? false : source.local;
+    if (typeof local !== "boolean") throw new Error("Invalid local");
     const id = string("id", source);
     if (!id || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(id) || ids.has(id))
       throw new Error(
@@ -236,7 +240,7 @@ export function options(args: string[]): Options {
       throw new Error(
         "Temporary local sessions require --duration up to 300 seconds; use your own token for continuous operation",
       );
-    return { id, url, localSession, token };
+    return { id, local, url, localSession, token };
   });
   if (environments.filter((environment) => environment.localSession).length > 1)
     throw new Error("Only one temporary local session is supported");

@@ -3,6 +3,7 @@ import type { Intent } from "./state";
 const countSpecific = new Set([
   "startup-ball-bounce",
   "cyan-roll",
+  "cyan-scanner",
   "lid-open",
   "ember-idle",
   "purple-idle",

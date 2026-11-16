@@ -7,7 +7,8 @@ import { cleanup, lockController } from "./lifecycle";
 if (process.argv.includes("--help")) {
   console.log(`Usage: bun run start [--config path] [options]
 Reads ~/.config/sidepulse-t3code/config.jsonc (or XDG_CONFIG_HOME).
-Configure environments: [{ id, url, token }] for independent read-only streams.
+Configure environments: [{ id, url, token, local: true }] for local streams.
+Omit local (or set false) for remote streams, which use the cyan scanner.
 Flags override environment variables, which override saved configuration.
 --url <origin>          T3_URL also supported (single environment only)
 --local-session         Temporary local credential; requires duration <= 300

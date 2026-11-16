@@ -1,16 +1,23 @@
 # Design
 
-## Extension exploration — 2026-11-15 (proposed, not accepted)
+## Locality animation — accepted 2026-11-15
 
-The usable MVP remains the baseline. The user requested feasibility research into locality animations, Crank input, focus-sensitive reconnects, and provider accents. No extension behavior has been implemented or accepted yet.
+The user authorized implementing the first extension. Each configured environment accepts `local: true` for work executed on this Mac. Omitted `local` or `local: false` means remote, including in the legacy single-environment format. Validate an explicitly supplied value as a boolean. Do not infer locality from environment ID, origin, or temporary-credential mode. Existing local configurations need the explicit flag before restart to retain rolling output.
 
-- Separate work motion from accent color. Local-only active work could retain the existing roll; any active remote environment could select a bouncing scanner. Mark environment locality explicitly in configuration rather than relying on its name, temporary-credential mode, or URL (a forwarded remote endpoint can be loopback). Use existing activity semantics, including background work. Existing unknown/input/error/completion precedence would remain above working motion. A remote idle environment alone would not select the scanner.
+Use the existing busy-state definition, including waiting runs and background work. Any busy remote environment selects the cyan KITT-style bouncing `cyan-scanner`; otherwise busy local work selects `cyan-roll`. Idle remote environments have no effect on this choice. Unknown, pending input, errors, and completion retain their existing priority. After completion playback, recompute the working animation from current activity. Locality does not affect power intent, retry timing, authentication, or the stream protocol.
+
+Bundle two/eight-LED scanner programs using the established indexed pulse and repeat syntax. The eight-LED variant sweeps 0 through 7, then 6 back through 1 before repeating; the two-LED variant alternates its endpoints. The device owns playback, and existing preset deduplication prevents repeated host writes. Custom animation directories must supply the matching scanner asset. Physical timing remains to be checked.
+
+## Other extension exploration — 2026-11-15 (proposed, not accepted)
+
+The user requested feasibility research into locality animations, Crank input, focus-sensitive reconnects, and provider accents. Locality is now accepted above; Crank and provider-color extensions remain proposals.
+
 - Keep one LED writer. Crank could publish semantic state such as `t3Focused: true/false` through a private local control interface, rather than writing the device or issuing unconditional animation commands. The controller would retain current inputs and recompute output after interruptions. Fully confirmed idle plus focus could show dim white, returning off on defocus; higher-priority T3 states would temporarily replace white. Whether white returns automatically after completion or requires a new focus event remains a product choice; automatic return is the proposed default. Focus would not establish task activity or request sleep prevention.
 - Crank's installed event-based app focus/defocus triggers can provide these inputs without a polling script. A Unix socket plus a small CLI client is one option; loopback HTTP with a private credential is another. Crank restart, controller restart while T3 is already focused, missed defocus, lock, and sleep need an explicit reconciliation/expiry policy before implementation. Persisting an old focus boolean alone is insufficient. Arbitrary animation overrides, if later needed, should have an owner, priority, and expiry.
 - On focus entry, wake pending transient retries immediately; while focused, a proposed retry ceiling of 10–15 seconds would avoid returning to five-minute waits. Defocus restores the existing five-minute ceiling. Coalesce focus flapping and retain jitter. Healthy sockets, five-second heartbeats, terminal authentication/protocol failures, and the thirty-second uncertain-power allowance would keep their existing policies. Scope any retry acceleration separately from connection-health probing so focus does not churn healthy sockets or replay completions. These durations are suggestions, not measured requirements.
 - Provider identity and optional accents exist in source matching the recorded T3 nightly. Decode only environment-scoped provider IDs and validated colors from the existing shell/config subscriptions. Keep cyan as fallback. The current decoder drops these fields and the connection handler ignores later server-config events; both would need extending. Live read-only availability and config-update shapes still need checking against each installed server. A static user-supplied color map is a fallback if published accents are unavailable. Multiple concurrent providers need a deliberate policy: proposed initial behavior is their shared color when unambiguous, otherwise cyan. Preserve amber/error/purple status meanings initially; recoloring the cyan part of completion is a separate choice.
 
-Scanner programs can use staggered indexed pulses in forward and reverse order, with one device-side repeat. Validate serialized byte/line limits and physical bounce timing for the device firmware before rollout. Do not assume newer upstream `roll` commands are needed or supported by the installed device. Generated programs would need output deduplication based on motion and color, not only today's fixed preset name.
+If provider colors are added, generated programs would need output deduplication based on motion and color, not only today's fixed preset name.
 
 ## Agreed scope
 
@@ -34,7 +41,7 @@ Use an explicit `environments` array of unique IDs, origins, and dedicated read-
 
 Each environment owns its thread cache, sequence cursor, replay suppression, synchronization health, and reconnect backoff. A terminal authentication or protocol failure marks only that environment unavailable until restart; other subscriptions and shared outputs continue. Transient failures retry independently. The launcher owns temporary local credentials and transfers resolved credentials to the worker over private IPC. At most one temporary local session is supported because issuance uses the local CLI data directory.
 
-Accepted reconnect/recovery update, 2026-11-15: reconnect delay ceilings double from one second to five minutes. Each delay is randomly selected between half the ceiling and the ceiling, so prolonged outages retry every 2.5–5 minutes. Reset backoff only after thirty seconds of synchronized connectivity, or when a recovery signal wakes a pending retry. Slow unsuccessful setup does not reset it. Authentication/protocol rejection remains terminal until restart.
+Accepted reconnect/recovery update, 2026-11-15: reconnect delay ceilings double from one second to ten seconds. Each delay is randomly selected between half the ceiling and the ceiling, so prolonged outages retry every 5–10 seconds. This ceiling applies to all environments and lets the utility discover a desktop app opened after startup without a separate app monitor. This supersedes the earlier five-minute ceiling and the proposed focus-dependent retry acceleration. Reset backoff only after thirty seconds of synchronized connectivity, or when a recovery signal wakes a pending retry. Slow unsuccessful setup does not reset it. Authentication/protocol rejection remains terminal until restart.
 
 One shared five-second check samples local interface/address metadata and elapsed wall time without subprocesses or network requests. Changed metadata or an execution gap longer than fifteen seconds wakes pending retries immediately. A synchronized socket receives a Ping probe; any decoded incoming frame confirms liveness, while fifteen seconds without one reconnects through the normal retry path. Interrupted synchronization restarts through that path. Recovery does not extend the thirty-second uncertain-power allowance. This lightweight mechanism detects interface/address changes and likely resume, not every route/DNS change or a native macOS wake notification; a long event-loop stall or wall-clock jump can also trigger a harmless probe. Heartbeats remain five seconds with a forty-five-second silence timeout outside a recovery probe. All monitor, probe, socket, and retry subscriptions are scoped to controller lifetime.
 
@@ -61,7 +68,7 @@ The output loop waits 250 ms between passes to reduce repeated state checks. Out
 
 ## Display requirements
 
-The user's required sequence is:
+The user's original sequence is below. The accepted locality extension substitutes `cyan-scanner` for working output whenever remote work remains:
 
 1. A and B are active: loop the stock `cyan-roll` animation.
 2. A completes: play the custom `lid-open` once, then resume `cyan-roll` while B continues.

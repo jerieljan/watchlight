@@ -1,5 +1,9 @@
 # Research sources
 
+## Scanner implementation checks — 2026-11-15
+
+Added project-specific `cyan-scanner-{2,8}.LED` programs using the same indexed hex-color, duration, pulse, delay, and repeat syntax already used in bundled cyan-roll assets. The eight-LED file is 409 bytes/four physical lines and sweeps 0–7 then 6–1; the two-LED file is 55 bytes/four physical lines and alternates 0–1. Both are below the upstream documented 512-byte/20-line limits. Installed `sidepulse write --dry-run --device <project-local-placeholder> -` returned successfully for each, without writing or sending. This establishes CLI acceptance, not firmware parse or physical timing. No firmware version or live output was inspected. Runtime checks used synthetic state and a process-local fake transport; they did not contact T3 servers or devices.
+
 ## Extension feasibility inspection — 2026-11-15
 
 Read the complete referenced battery/recovery thread and inspected the current project code without contacting monitored T3 servers or sending device/power commands. Crank's read-only `crank_health` reported version 2.3.6. Its `crank_schema` lists `appLifecycle/appFocused` and `appDefocused`, both under an event-cost trigger available on this Mac, with app name, bundle ID, PID, and path values. Shell actions are supported. No rules were created, changed, or fired; startup replay and missed-event reconciliation were not verified.

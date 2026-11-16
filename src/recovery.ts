@@ -70,6 +70,6 @@ export class RecoverySignals {
 }
 
 export function reconnectDelay(attempt: number, random = Math.random()) {
-  const ceiling = Math.min(300_000, 1_000 * 2 ** Math.min(attempt, 9));
+  const ceiling = Math.min(10_000, 1_000 * 2 ** Math.min(attempt, 9));
   return Math.round(ceiling * (0.5 + random / 2));
 }

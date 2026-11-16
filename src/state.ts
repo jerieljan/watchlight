@@ -2,6 +2,7 @@ import type { ShellEvent, Thread } from "./protocol";
 
 export type Animation =
   | "cyan-roll"
+  | "cyan-scanner"
   | "lid-open"
   | "immediate-off"
   | "amber-pulse"
@@ -17,6 +18,7 @@ export interface Intent {
 }
 export interface EnvironmentIntent {
   id: string;
+  local: boolean;
   health: Intent["health"];
   activeThreads: number;
   confirmed: boolean;
@@ -59,6 +61,7 @@ export class ActivityState {
 
   constructor(
     readonly id: string,
+    readonly local: boolean,
     private readonly completed: (now: number) => void,
   ) {}
 
@@ -161,6 +164,7 @@ export class ActivityState {
     } else this.uncertainSince ??= now;
     return {
       id: this.id,
+      local: this.local,
       health: this.health,
       activeThreads,
       confirmed,
@@ -181,13 +185,13 @@ export class AggregateState {
   private finalCompletion = false;
 
   constructor(
-    ids: string[],
+    environments: { id: string; local: boolean }[],
     readonly completionMs: number,
   ) {
     this.environments = new Map(
-      ids.map((id) => [
+      environments.map(({ id, local }) => [
         id,
-        new ActivityState(id, (now) => this.completed(now)),
+        new ActivityState(id, local, (now) => this.completed(now)),
       ]),
     );
   }
@@ -256,9 +260,16 @@ export class AggregateState {
     }
     if (this.finalCompletion && activeThreads) this.completionUntil = 0;
     if (now < this.completionUntil) return { ...base, animation: "lid-open" };
+    const remoteWorking = environments.some(
+      (environment) => !environment.local && environment.activeThreads > 0,
+    );
     return {
       ...base,
-      animation: activeThreads ? "cyan-roll" : "immediate-off",
+      animation: remoteWorking
+        ? "cyan-scanner"
+        : activeThreads
+          ? "cyan-roll"
+          : "immediate-off",
     };
   }
 }
