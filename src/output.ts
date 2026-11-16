@@ -1,4 +1,10 @@
-import type { Intent } from "./state";
+import type { Animation, Intent } from "./state";
+
+export interface DisplayIntent {
+  device: string | undefined;
+  ledCount: 2 | 8;
+  animation: Animation;
+}
 
 const countSpecific = new Set([
   "startup-ball-bounce",
@@ -13,15 +19,13 @@ export const animationFile = (animation: string, ledCount: 2 | 8) =>
 export class ConsoleOutput {
   private previous = "";
   constructor(
-    readonly ledCount: 2 | 8,
     readonly liveAnimations = false,
     readonly livePower = false,
   ) {}
-  write(intent: Intent) {
-    const signature = JSON.stringify(intent);
+  write(intent: Intent, displays: DisplayIntent[]) {
+    const signature = JSON.stringify({ intent, displays });
     if (signature === this.previous) return;
     this.previous = signature;
-    const file = animationFile(intent.animation, this.ledCount);
     console.log(
       JSON.stringify({
         type: "intent",
@@ -33,10 +37,18 @@ export class ConsoleOutput {
             : "console-only",
         powerReportSent: false, // Intent only; delivery is logged separately.
         ...intent,
-        animationFile: file,
-        // Plans only: this module never spawns Sidepulse or opens a device.
-        animationCommand: ["sidepulse", "write", "--device", "<device>", "-"],
-        animationInput: file,
+        // Unresolved console previews show both model variants, without discovery.
+        displays: displays.map((display) => ({
+          ...display,
+          animationFile: animationFile(display.animation, display.ledCount),
+          animationCommand: [
+            "sidepulse",
+            "write",
+            "--device",
+            display.device ?? "<device>",
+            "-",
+          ],
+        })),
         powerReport:
           intent.power === "unknown"
             ? null

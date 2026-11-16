@@ -11,6 +11,10 @@ changing power policy.
 
 ## Decision
 
+Update, 2026-11-16: [ADR-0012](0012-dot-display.md) replaces the Dot endpoint scanner with
+synchronized cyan double pulses. The Pro scanner and locality selection rules below remain
+unchanged.
+
 Accept boolean `local` on each environment and in legacy single-server configuration. Only
 `local: true` means this Mac; omitted or false means remote. Reject other value types. Do not infer
 locality from IDs, URLs, or credential mode.

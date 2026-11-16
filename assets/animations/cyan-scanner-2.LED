@@ -1,4 +1,6 @@
 off
-0:#00E5FF 240ms pulse
-1:#00E5FF 240ms pulse
+#00E5FF 240ms pulse
+off 120ms
+#00E5FF 240ms pulse
+off 600ms
 repeat

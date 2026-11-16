@@ -178,16 +178,23 @@ export class ActivityState {
   }
 }
 
-/** One completion deadline and two independent outputs across all environments. */
+/** Shared activity and power, with completion playback tracked per display. */
 export class AggregateState {
   readonly environments: Map<string, ActivityState>;
-  private completionUntil = 0;
+  private readonly playback: Map<string, { duration: number; until: number }>;
   private finalCompletion = false;
 
   constructor(
     environments: { id: string; local: boolean }[],
-    readonly completionMs: number,
+    completionMs: number | ReadonlyMap<string, number>,
   ) {
+    this.playback = new Map(
+      [
+        ...(typeof completionMs === "number"
+          ? new Map([["default", completionMs]])
+          : completionMs),
+      ].map(([id, duration]) => [id, { duration, until: 0 }]),
+    );
     this.environments = new Map(
       environments.map(({ id, local }) => [
         id,
@@ -201,20 +208,25 @@ export class AggregateState {
       state.summary(now),
     );
     if (summaries.some((summary) => !summary.confirmed)) return;
-    if (now >= this.completionUntil)
-      this.completionUntil = now + this.completionMs;
+    for (const playback of this.playback.values())
+      if (now >= playback.until) playback.until = now + playback.duration;
     this.finalCompletion = summaries.every(
       (summary) => summary.activeThreads === 0,
     );
   }
 
-  completionWritten(now: number) {
+  completionWritten(now: number, display = "default") {
     // Allow a full playback after transport acknowledgement, not event receipt.
-    if (this.completionUntil > 0)
-      this.completionUntil = now + this.completionMs;
+    const playback = this.playback.get(display);
+    if (playback && playback.until > 0)
+      playback.until = now + playback.duration;
   }
 
-  intent(now: number): Intent {
+  private cancelCompletion() {
+    for (const playback of this.playback.values()) playback.until = 0;
+  }
+
+  intent(now: number, display = "default"): Intent {
     const environments = [...this.environments.values()].map((state) =>
       state.summary(now),
     );
@@ -243,7 +255,7 @@ export class AggregateState {
         : "live";
     const base = { power, health, activeThreads, environments };
     if (!confirmed) {
-      this.completionUntil = 0;
+      this.cancelCompletion();
       return { ...base, animation: "purple-idle" };
     }
     const all = [...this.environments.values()].flatMap((state) => [
@@ -251,15 +263,16 @@ export class AggregateState {
     ]);
     const current = all.filter(visible);
     if (current.some((t) => t.pendingRuntimeRequest !== null)) {
-      this.completionUntil = 0;
+      this.cancelCompletion();
       return { ...base, animation: "amber-pulse" };
     }
     if (current.some((t) => t.status === "failed")) {
-      this.completionUntil = 0;
+      this.cancelCompletion();
       return { ...base, animation: "ember-idle" };
     }
-    if (this.finalCompletion && activeThreads) this.completionUntil = 0;
-    if (now < this.completionUntil) return { ...base, animation: "lid-open" };
+    if (this.finalCompletion && activeThreads) this.cancelCompletion();
+    if (now < (this.playback.get(display)?.until ?? 0))
+      return { ...base, animation: "lid-open" };
     const remoteWorking = environments.some(
       (environment) => !environment.local && environment.activeThreads > 0,
     );

@@ -1,12 +1,16 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
+import { selectDisplays } from "./devices";
 import { animationFile } from "./output";
 import { sidepulseCommand as command } from "./sidepulse";
 import type { Animation } from "./state";
 
 type Program = Animation | "startup-ball-bounce";
-export const startupDurationMs = 4720;
+export const startupDurationMs = (ledCount: 2 | 8) =>
+  ledCount === 2 ? 1800 : 4720;
+export const completionDurationMs = (ledCount: 2 | 8) =>
+  ledCount === 2 ? 4350 : 5030;
 
 const presets: Program[] = [
   "startup-ball-bounce",
@@ -18,9 +22,6 @@ const presets: Program[] = [
   "ember-idle",
   "purple-idle",
 ];
-const devices = Schema.decodeUnknownSync(
-  Schema.Array(Schema.Struct({ device: Schema.String, model: Schema.String })),
-);
 
 export class AnimationOutput {
   private previous: Program | undefined;
@@ -34,23 +35,15 @@ export class AnimationOutput {
       const listing = yield* command(["list", "--json"]);
       yield* Effect.try({
         try: () => {
-          const found = devices(JSON.parse(listing)).find(
-            (d) => d.device === device,
+          selectDisplays(
+            { device, devices: undefined, ledCount },
+            JSON.parse(listing),
           );
-          if (!found) throw new Error("device");
-          const count =
-            found.model === "SidePulse Pro"
-              ? 8
-              : found.model === "SidePulse Dot"
-                ? 2
-                : undefined;
-          if (count === undefined || count !== ledCount)
-            throw new Error("model");
         },
-        catch: () =>
-          new Error(
-            "Device must match a connected SidePulse Pro/Dot and the selected LED count",
-          ),
+        catch: (error) =>
+          error instanceof Error
+            ? error
+            : new Error("Cannot validate Sidepulse device"),
       });
       const programs = yield* Effect.tryPromise({
         try: async () =>
@@ -94,7 +87,7 @@ export class AnimationOutput {
       );
       self.previous = animation;
       console.error(
-        `${new Date().toISOString()} LED write accepted: ${animation}`,
+        `${new Date().toISOString()} LED write accepted: ${animation} (${self.device})`,
       );
       return true;
     });

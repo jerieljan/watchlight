@@ -11,6 +11,10 @@ purple/orange Ball Bounce and requested a fade.
 
 ## Decision
 
+Update, 2026-11-16: [ADR-0012](0012-dot-display.md) supersedes the Dot adaptation below with a
+whole-pair purple fade in/out, without bouncing. That design is now implemented. The Pro's Ball
+Bounce remains unchanged.
+
 When live animations are enabled, play a finite Ball Bounce once before subscriptions. Replace the
 supplied repeat with off. Preserve the two-second hold and append a 900 ms ease-out fade, reserving
 4,720 ms after acknowledgement. Use an alternating two-LED adaptation.

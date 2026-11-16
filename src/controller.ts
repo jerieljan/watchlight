@@ -1,13 +1,17 @@
 import { Effect } from "effect";
-import { AnimationOutput, startupDurationMs } from "./animations";
-import type { Options } from "./config";
+import {
+  AnimationOutput,
+  startupDurationMs,
+  completionDurationMs,
+} from "./animations";
+import type { ResolvedOptions } from "./devices";
 import { follow } from "./connection";
 import { ConsoleOutput } from "./output";
 import { PowerOutput } from "./power";
 import { RecoverySignals } from "./recovery";
 import { AggregateState } from "./state";
 
-export async function runController(config: Options) {
+export async function runController(config: ResolvedOptions) {
   const stop = Effect.callback<void>((resume) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const cleanup = () => {
@@ -35,18 +39,29 @@ export async function runController(config: Options) {
     Effect.gen(function* () {
       const output = yield* Effect.acquireRelease(
         Effect.sync(
-          () =>
-            new ConsoleOutput(
-              config.ledCount,
-              config.liveAnimations,
-              config.livePower,
-            ),
+          () => new ConsoleOutput(config.liveAnimations, config.livePower),
         ),
         (writer) => Effect.sync(() => writer.close()),
       );
+      // Console previews show both model variants when the count is unknown.
+      // They never discover hardware or claim a device is connected.
+      const displays = config.liveAnimations
+        ? config.displays
+        : (config.ledCount ? [config.ledCount] : ([2, 8] as const)).map(
+            (ledCount) => ({ device: undefined, ledCount }),
+          );
+      const outputs = displays.map((display, index) => ({
+        ...display,
+        id: String(index),
+      }));
       const state = new AggregateState(
         config.environments,
-        config.ledCount === 2 ? 4350 : 5030,
+        new Map(
+          outputs.map((display) => [
+            display.id,
+            completionDurationMs(display.ledCount),
+          ]),
+        ),
       );
       const power = config.livePower
         ? yield* Effect.acquireRelease(
@@ -65,33 +80,50 @@ export async function runController(config: Options) {
               ),
           )
         : undefined;
-      const animations =
-        config.liveAnimations && config.device && config.animationDir
-          ? yield* Effect.acquireRelease(
-              AnimationOutput.open(
-                config.device,
-                config.animationDir,
-                config.ledCount,
+      const animations = yield* Effect.forEach(
+        config.liveAnimations ? outputs : [],
+        (display) =>
+          Effect.acquireRelease(
+            AnimationOutput.open(
+              display.device as string,
+              config.animationDir,
+              display.ledCount,
+            ),
+            (writer) =>
+              writer.write("immediate-off").pipe(
+                Effect.match({
+                  onSuccess: () => {},
+                  onFailure: () => {
+                    process.exitCode = 1;
+                    console.error(
+                      `Could not turn LEDs off during cleanup; check ${display.device}`,
+                    );
+                  },
+                }),
               ),
-              (writer) =>
-                writer.write("immediate-off").pipe(
-                  Effect.match({
-                    onSuccess: () => {},
-                    onFailure: () => {
-                      console.error(
-                        "Could not turn LEDs off during cleanup; check the device",
-                      );
-                    },
-                  }),
-                ),
-            )
-          : undefined;
-      if (animations) {
-        yield* animations.write("startup-ball-bounce");
-        yield* Effect.sleep(startupDurationMs);
-        yield* animations.write("immediate-off");
-      }
-      const changed = () => output.write(state.intent(performance.now()));
+          ).pipe(Effect.map((writer) => ({ ...display, writer }))),
+      );
+      yield* Effect.forEach(
+        animations,
+        (display) =>
+          Effect.gen(function* () {
+            yield* display.writer.write("startup-ball-bounce");
+            yield* Effect.sleep(startupDurationMs(display.ledCount));
+            yield* display.writer.write("immediate-off");
+          }),
+        { concurrency: "unbounded" },
+      );
+      const changed = () => {
+        const now = performance.now();
+        output.write(
+          state.intent(now, outputs[0]?.id),
+          outputs.map((display) => ({
+            device: display.device,
+            ledCount: display.ledCount,
+            animation: state.intent(now, display.id).animation,
+          })),
+        );
+      };
       const recovery = new RecoverySignals();
       yield* Effect.acquireRelease(
         Effect.sync(() => recovery.start()),
@@ -106,12 +138,20 @@ export async function runController(config: Options) {
               state.intent(performance.now()),
               performance.now(),
             );
-          if (animations) {
-            const animation = state.intent(performance.now()).animation;
-            const written = yield* animations.write(animation);
-            if (written && animation === "lid-open")
-              state.completionWritten(performance.now());
-          }
+          yield* Effect.forEach(
+            animations,
+            (display) =>
+              Effect.gen(function* () {
+                const animation = state.intent(
+                  performance.now(),
+                  display.id,
+                ).animation;
+                const written = yield* display.writer.write(animation);
+                if (written && animation === "lid-open")
+                  state.completionWritten(performance.now(), display.id);
+              }),
+            { concurrency: "unbounded" },
+          );
           yield* Effect.sleep(250);
         }),
       );

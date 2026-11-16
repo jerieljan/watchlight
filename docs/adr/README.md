@@ -26,6 +26,12 @@ discussion only. Decision dates reflect the recorded history; they are not new a
 | [ADR-0010: Play Ball Bounce once before activity monitoring](0010-startup-animation.md)                              | Accepted | 2026-11-15    |
 | [ADR-0011: Explore semantic focus input and provider colors](0011-focus-and-provider-extensions.md)                  | Proposed | 2026-11-15    |
 
+Accepted design: [ADR-0012: Adapt activity animations to the Dot](0012-dot-display.md), recorded
+2026-11-16. The user requested configuration-driven selection of Pro, Dot, or both, with Pro-first
+discovery when selection is omitted. This replaces the initial single-display scope. Dot remote
+double pulses and whole-pair purple startup fade are implemented; physical validation is tracked in
+the handoff. Dot startup fade supersedes the two-LED bounce in ADR-0010.
+
 ## Superseded choices
 
 These are preserved in the relevant record's alternatives and consequences, not current defaults.

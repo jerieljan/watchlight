@@ -1,6 +1,10 @@
 # Handoff
 
-## Current status — 2026-11-16
+## Current status — 2026-11-17
+
+Dot and optional simultaneous-display support are implemented. The user updated their private
+configuration to select both devices, restarted the runtime, and confirmed after observation that
+all animations look in order. They approved committing the change on 2026-11-17.
 
 The MVP and the locality, Ball Bounce, and ten-second reconnect changes are committed through
 `898380b`. Historical statements below about uncommitted changes, old retry ceilings, and earlier
@@ -17,7 +21,7 @@ Recorded physical checks cover local activity across sessions, concurrent top-le
 awaited native subagents, basic remote activity, simultaneous local/remote completion, power
 activation/release, and one short closed-lid battery task. The closed-lid check does not isolate
 Sidepulse as the sole sleep assertion or establish post-completion sleep. Physical startup/scanner
-timing and the two-LED adaptation remain unverified.
+timing remains unmeasured; the user has now confirmed the animations on both displays visually.
 
 Remaining validation includes live outage/recovery, mixed versions, detached background work,
 cross-environment delegation, remote-only power, longer/post-completion closed-lid operation, and
@@ -26,10 +30,82 @@ only on recurrence, stronger evidence, or a new user request. Logs now include t
 correlate intent, accepted writes, and observations. Linked environments remains disabled by user
 preference; do not enable it to run checks.
 
-The last reported foreground controller was running in Rex. Its current process state and loaded
-revision were not inspected for publication preparation. Do not assume it has loaded recent changes.
-Keep the dedicated device in Manual mode and retain the Sidepulse service. No service installation
-or unattended deployment is authorized. Preserve unrelated hooks and settings.
+The user reports restarting the foreground controller with both displays selected. Its current
+process state was not independently inspected during commit preparation. Keep the dedicated device
+in Manual mode and retain the Sidepulse service. No service installation or unattended deployment is
+authorized. Preserve unrelated hooks and settings.
+
+## Both-display observation — 2026-11-17
+
+After updating the private configuration and restarting, the user observed both displays for a while
+and reported that all animations are in order. They noted differences in perceived light strength
+and color between devices, and accepted the change as it stands. Manufacturing variation or
+different LEDs are possible explanations offered by the user, not established causes. No color or
+brightness compensation was requested or added.
+
+This is user-reported visual acceptance, not measured timing/color calibration or validation of
+every outage, power, and cleanup scenario. No runtime restart, device writes, power reports, or
+private configuration changes were performed during commit preparation.
+
+## Dot support implementation — 2026-11-16
+
+Implemented the approved selection and animation design in ADR-0012. `devices` selects one or more
+explicit Sidepulse selectors. Omitted selection prefers Pro, then Dot; ambiguity, missing explicit
+devices, unsupported models, duplicates, and count mismatches fail clearly. Legacy `device` and
+optional `ledCount` remain supported. `--device` overrides saved selection and infers count unless
+`--led-count` is also supplied. Console-only mode requires no hardware and shows both model variants
+when count is unknown.
+
+The launcher resolves targets once, and passes those targets to worker and cleanup. Each display has
+independent writes, deduplication, startup duration, and completion deadline. Activity caches and
+the power report remain shared. Dot startup is a whole-pair purple fade, 900 ms in and 900 ms out;
+remote work uses synchronized cyan double pulses over a 1,200 ms cycle. Pro assets are unchanged.
+Both-display startup runs concurrently; monitoring begins after both finish. Write failure stops the
+controller, and cleanup attempts every selected display and the one power scope.
+
+Direct checks from standard input covered selection/configuration edge cases, independent
+acknowledgement-based completion timing, partial/final completion, input/error/unknown/new-work
+interruption, locality, and shared power. Simulated transport checks loaded all assets, exercised
+per-device writes and deduplication, and confirmed that a Dot write failure does not prevent Pro off
+or power cleanup. A full controller simulation exercised concurrent startup, partial completion and
+independent resume, one working report, and both-display off plus one clear report on shutdown. All
+fourteen bundled programs passed installed CLI dry runs. No test files were added.
+
+Formatting, lint, TypeScript, Markdown formatting, CLI help, and diff whitespace checks passed. A
+bounded Dot-only preview sent startup, local work, remote work, completion, and explicit off; all
+writes were accepted. No Pro command or power report was sent by that preview. This confirms
+transport acceptance, not visual appearance or measured firmware playback timing.
+
+At implementation handoff, the existing foreground controller remained on its prior revision and
+Pro-only configuration. Rex was reachable using the app-bundled executable supplied by the user;
+this harness shell did not resolve `rex` on PATH. Read-only inspection confirmed both devices in
+Manual mode. No private configuration, controller restart, real power report, or credential action
+was performed. Physical appearance was still awaiting observation then; the user's later restart and
+visual acceptance are recorded above. Full outage, power, and cleanup scenarios remain separate
+checks.
+
+## Dot support planning history — 2026-11-16
+
+The user connected a Dot alongside the Pro and requested a support plan. Their latest preference
+supersedes the initial single-display scope: configuration selects Pro, Dot, or both; omitted
+selection prefers a connected Pro, then Dot. Explicit missing devices report an error. Automatic
+selection and both-display output require implementation, including independent playback deadlines
+and cleanup for each resolved device while retaining one power scope.
+[ADR-0012](adr/0012-dot-display.md) records the accepted design and ordered
+implementation/validation work. The user approved the Dot animations, including synchronized cyan
+double pulses for remote work, and replaced startup bounce with a simple whole-pair fade in/out
+using the bounce color. Use the bounce's purple (`#A020F0`); initial proposed timing is 900 ms in
+and 900 ms out with no hold or repeat. Dot startup needs a separate duration from Pro. Existing code
+already recognizes Dot and loads two-LED programs, but these changes are not implemented. Keep
+existing completion and attention adaptations for physical validation.
+
+The installed Sidepulse CLI discovered both models. Dry runs accepted all eight Dot programs.
+Physical playback, Manual mode, and current controller state were not checked. No live LED writes,
+power reports, configuration changes, credentials, restarts, runtime edits, or commits occurred.
+Next: implement device selection and multiple-display output, refine the Dot animation, and update
+selection guidance, then perform bounded physical previews and controller checks as described in the
+proposal. New test files remain outside this plan. This follow-up changed planning documents only;
+the running controller and private configuration were not changed.
 
 ## Publication preparation — 2026-11-16
 

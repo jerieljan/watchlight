@@ -8,6 +8,27 @@ known limits.
 See the [ADR registry](adr/README.md) for decision rationale, and superseded choices. This document
 retains the detailed behavior and historical MVP context.
 
+## Dot support plan — accepted 2026-11-16
+
+The user requested configuration-driven selection of Pro, Dot, or both, superseding the initial
+single-display scope. When selection is omitted, prefer a connected Pro, then Dot. Explicit missing
+devices produce an error rather than an implicit fallback. Discovery and two-LED asset selection now
+support automatic selection and simultaneous output, with independent playback timing and
+model-specific animation assets. Physical validation remains separate from implementation. Accepted
+behavior, implementation order, and acceptance criteria are in [ADR-0012](adr/0012-dot-display.md).
+
+Keep local work as staggered cyan pulses. Use synchronized cyan double pulses for remote work,
+replacing the Dot's current endpoint scanner. The user approved the animations and requested that
+Dot startup simply fade in and out in the bounce color, with no bouncing. Use the existing bounce's
+purple (`#A020F0`) on both LEDs together. Timing is 900 ms in and 900 ms out, without a hold or
+repeat; Dot has its own startup duration. Retain existing completion and attention programs. This
+supersedes the Dot startup adaptation described in the historical startup section. Preserve one
+aggregate power signal and the Pro's animations. Each selected display needs its own completion
+deadline. The launcher resolves targets once and passes them to worker and cleanup. `devices`
+selects explicit selectors; legacy `device` and optional `ledCount` still work. `--device` replaces
+saved selection and infers count unless `--led-count` is supplied with it. Console-only mode does
+not discover hardware; it shows both model variants when count is unknown.
+
 ## Locality animation — accepted 2026-11-15
 
 The user authorized implementing the first extension. Each configured environment accepts
@@ -24,10 +45,10 @@ animation from current activity. Locality does not affect power intent, retry ti
 authentication, or the stream protocol.
 
 Bundle two/eight-LED scanner programs using the established indexed pulse and repeat syntax. The
-eight-LED variant sweeps 0 through 7, then 6 back through 1 before repeating; the two-LED variant
-alternates its endpoints. The device owns playback, and existing preset deduplication prevents
-repeated host writes. Custom animation directories must supply the matching scanner asset. Physical
-timing remains to be checked.
+eight-LED variant sweeps 0 through 7, then 6 back through 1 before repeating; the Dot support
+decision replaces two-LED endpoint alternation with synchronized double pulses. The device owns
+playback, and existing preset deduplication prevents repeated host writes. Custom animation
+directories must supply the matching scanner asset. Physical timing remains to be checked.
 
 ## Other extension exploration — 2026-11-15 (proposed, not accepted)
 
@@ -130,11 +151,12 @@ wall-clock jump can also trigger a harmless probe. Heartbeats remain five second
 forty-five-second silence timeout outside a recovery probe. All monitor, probe, socket, and retry
 subscriptions are scoped to controller lifetime.
 
-Own completion timing once across all caches. Combine nearby completions without an unbounded queue,
-suppress history during synchronization, and suppress delegated/internal child completion
-notifications while retaining their activity for power. Pending input, errors, and completion are
-evaluated globally. Any unavailable or unrecognized state takes display priority as unknown and
-cancels completion playback; recovery restores current state without replaying missed flashes.
+Own completion events once across all caches, with a playback deadline per display. Combine nearby
+completions without an unbounded queue, suppress history during synchronization, and suppress
+delegated/internal child completion notifications while retaining their activity for power. Pending
+input, errors, and completion are evaluated globally. Any unavailable or unrecognized state takes
+display priority as unknown and cancels completion playback; recovery restores current state without
+replaying missed flashes.
 
 Trust synchronized activity without a maximum run duration. An unchanged running task on a healthy
 stream remains authoritative for hours. Connection, synchronization, and heartbeat failures
@@ -328,8 +350,8 @@ output.
 This supersedes earlier bounded-only CLI restrictions. Credential renewal belongs to the user. Save
 URL/token in private JSONC outside the repository; require file permissions excluding group/other
 access when a token is present. Flags override environment variables, which override saved settings.
-Reload by restarting. Default to the known eight-LED SidePulse mount and bundle selected stock
-programs, with explicit overrides supported.
+Reload by restarting. Bundle selected stock programs with explicit overrides supported. The Dot
+support decision supersedes the fixed eight-LED mount default with Pro-first discovery.
 
 User-managed credentials allow continuous foreground operation. Temporary local credentials still
 require a bounded run. Keep console-only as the default unless live outputs are explicitly enabled
@@ -351,8 +373,8 @@ Closed-lid/concurrent-work validation and remote integration are deferred at the
 With live animations enabled, the worker plays Ball Bounce once before subscribing to activity. The
 eight-LED program uses the user's supplied purple/orange sequence, replacing the final repeat with
 off. Its nominal window is 4,720 ms after write acknowledgement, including the supplied two-second
-hold and a 900 ms ease-out fade to black. The two-LED adaptation alternates the colors across the
-pair with the same timing. Normal monitoring begins after an explicit off write. Existing launcher
-cleanup clears stale LED and power output before authentication. Shutdown can interrupt playback and
-uses existing off cleanup. Console-only operation sends no animation. Reconnects do not replay
-startup. This replaces the rainbow startup.
+hold and a 900 ms ease-out fade to black. The Dot support decision replaces the two-LED bounce with
+a 1,800 ms whole-pair purple fade. Normal monitoring begins after every selected display finishes
+startup and its explicit off write. Existing launcher cleanup clears stale LED and power output
+before authentication. Shutdown can interrupt playback and uses existing off cleanup. Console-only
+operation sends no animation. Reconnects do not replay startup. This replaces the rainbow startup.

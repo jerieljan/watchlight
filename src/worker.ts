@@ -1,8 +1,9 @@
-import type { EnvironmentOptions, Options } from "./config";
+import type { EnvironmentOptions } from "./config";
+import type { ResolvedOptions } from "./devices";
 import { runController } from "./controller";
 
 // A private IPC entry point. The launcher owns credentials and recovery.
-type WorkerOptions = Omit<Options, "environments"> & {
+type WorkerOptions = Omit<ResolvedOptions, "environments"> & {
   environments: (Omit<EnvironmentOptions, "url"> & { url: string })[];
 };
 process.once("message", async (message: WorkerOptions) => {

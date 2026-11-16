@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { Cause, Effect } from "effect";
 import { options } from "./config";
 import { credentials } from "./credentials";
+import { resolveDisplays, type ResolvedOptions } from "./devices";
 import { cleanup, lockController } from "./lifecycle";
 
 if (process.argv.includes("--help")) {
@@ -13,10 +14,12 @@ Flags override environment variables, which override saved configuration.
 --url <origin>          T3_URL also supported (single environment only)
 --local-session         Temporary local credential; requires duration <= 300
 --duration <seconds>    Stop automatically; otherwise Ctrl-C to stop
---live-animations       Write LEDs (default device /Volumes/SidePulse, 8 LEDs)
+--live-animations       Write LEDs (automatic selection prefers Pro, then Dot)
 --live-power            Send our aggregate sleep-prevention signal
 --console-only          Disable both live outputs, including saved settings
 --device <selector> --led-count 2|8 --animation-dir <directory>
+Configure devices: ["<selector>", "<selector>"] to drive both displays.
+LED count is inferred. --device overrides saved selection with one device.
 Credentials: saved token or T3_TOKEN. You manage renewal. Bundled animations
 are used by default. No service is installed and no settings are changed.`);
 } else {
@@ -36,7 +39,7 @@ are used by default. No service is installed and no settings are changed.`);
   });
   const program = Effect.scoped(
     Effect.gen(function* () {
-      const config = yield* Effect.try({
+      const parsed = yield* Effect.try({
         try: () => options(process.argv.slice(2)),
         catch: (e) =>
           e instanceof Error ? e : new Error("Invalid configuration"),
@@ -49,7 +52,9 @@ are used by default. No service is installed and no settings are changed.`);
         }),
         (lock) => Effect.sync(lock.release),
       );
+      const config: ResolvedOptions = { ...parsed, displays: [] };
       yield* Effect.acquireRelease(Effect.void, () => cleanup(config));
+      config.displays = yield* resolveDisplays(parsed);
       // Reconcile a stale claim before attempting authentication or synchronization.
       yield* cleanup(config);
       if (process.exitCode)

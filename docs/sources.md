@@ -5,6 +5,55 @@ implementation inside older notes are historical comparisons, not current behavi
 [README](../README.md) and [handoff](handoff.md) for the current implementation and validation
 limits. Recorded versions establish inspection history, not compatibility with every newer release.
 
+## Both-display user observation — 2026-11-17
+
+The user reported updating the private config to select both displays and restarting the runtime.
+After observing it for a while, they confirmed that all animations look in order and approved the
+commit. They noted differences in light strength and color between devices but accepted the current
+output. The cause is unverified; no instrumented brightness/color or playback timing measurements
+were made. This report supersedes earlier pending visual-observation notes, not remaining failure or
+power validation gaps.
+
+## Dot implementation checks — 2026-11-16
+
+The installed CLI remains `0.2.4.dev39+g20ca7fdd6`. All fourteen bundled programs passed
+`sidepulse write --dry-run` after the Dot edits. Direct configuration, state, and fake-transport
+checks ran from standard input; no test files or fixtures were created. A full controller run with
+simulated T3 events and transport confirmed independent startup/completion durations, shared power
+reports, and shutdown cleanup. These checks do not establish firmware playback timing.
+
+A bounded Dot-only preview then sent startup fade, local pulse, remote double pulse, completion, and
+explicit off through the actual writer. All writes were accepted, ending off. No Pro writes or power
+reports were sent by this preview. Appearance has not been independently observed.
+
+Read-only inspection of the installed Sidepulse settings found custom (Manual) mode entries for both
+connected devices. The current private controller configuration selects Pro with eight LEDs. The
+launcher/worker PIDs remain active, and Rex process inspection confirmed the project controller
+pane. No private connection details or device identities are recorded here.
+
+## Dot discovery and dry runs — 2026-11-16
+
+Read-only `sidepulse --version` reports `0.2.4.dev39+g20ca7fdd6`. `sidepulse list --json` discovers
+both a SidePulse Dot with firmware `1.1.14` and a SidePulse Pro with firmware `1.1.0`, using drive
+transport. Machine-specific selectors and serial numbers are omitted here.
+
+Installed `sidepulse write --help` supports explicit device selection and `--dry-run`. Dry runs
+targeting the discovered Dot accepted all eight applicable bundled programs: two-LED startup, roll,
+scanner, completion, ember, and purple, plus shared amber and immediate-off. No programs were
+written. This establishes CLI acceptance only, not firmware playback or physical appearance.
+
+Local code inspection confirms `AnimationOutput.open` recognizes the exact Pro/Dot model names and
+rejects a configured count mismatch. `output.ts` selects count-specific files; `controller.ts`
+reserves 4,350 ms for Dot completion and 4,720 ms for startup. Configuration defaults remain Pro
+with eight LEDs. The launcher holds one global controller lock and cleanup uses the configured
+device. There is no simultaneous-display output or automatic device fallback.
+
+The Dot remote program alternates 240 ms indexed cyan pulses. Its local program uses 760 ms pulses
+with a 260 ms stagger and a 320 ms initial fade. Their visual distinction is unverified. The
+proposed synchronized double pulse in ADR-0012 is a design candidate, not an upstream requirement or
+observed device behavior. Manual mode, running controller state, and power settings were not
+inspected or changed for this planning pass.
+
 ## Scanner implementation checks — 2026-11-15
 
 Added project-specific `cyan-scanner-{2,8}.LED` programs using the same indexed hex-color, duration,

@@ -13,8 +13,8 @@ output and one combined sleep-prevention report. Remote environments need no ext
 service. Work launched outside T3 is outside this project's scope.
 
 **Experimental:** used successfully in a small macOS setup and only on a single SidePulse Pro (SD
-card slot). T3's status interfaces can change between versions. Service installation and unattended
-operation are not validated.
+card slot) and a single SidePulse Dot. T3's status interfaces can change between versions. Service
+installation and unattended operation are not validated.
 
 ## AI usage, development direction and other disclosures
 
@@ -38,8 +38,8 @@ developer prefers the way they want SidePulse to behave while T3 Code is running
   - T3 Code rapidly sees updates. It's relatively stable even on nightly, but if the protocol
     changes then expect this to break.
 - For live output, the [Sidepulse CLI and service](https://github.com/inteliwear/sidepulse), plus a
-  connected SidePulse Pro (eight LEDs) or Dot (two LEDs). Physical checks used the Pro; Dot programs
-  have not been physically verified.
+  connected SidePulse Pro (eight LEDs) or Dot (two LEDs). Both can be selected together. The user
+  confirmed the animations on both devices after running them together.
 
 Check that `bun`, `t3`, and `sidepulse` are available in the terminal where you will run the
 controller.
@@ -109,6 +109,10 @@ synchronized environment summaries and activity changes as T3 work starts or fin
 controller can run at a time, including console-only checks; stop an existing controller before
 starting another.
 
+Intent logs contain a `displays` array with per-display animation files. Console-only mode skips
+device discovery and shows both model variants when no LED count is specified; these are previews,
+not a claim that both devices are connected. Live logs show resolved targets.
+
 ### Enable hardware output
 
 Use Sidepulse's controls to put the dedicated device in **Manual** display mode. Keep its service
@@ -126,8 +130,22 @@ Inspect connected devices with:
 sidepulse list --json
 ```
 
-Set `device` to the returned device selector and `ledCount` to `8` for Pro or `2` for Dot. Defaults
-are `/Volumes/SidePulse` and eight LEDs. Then run:
+Omit device selection to prefer a connected Pro, then Dot. To select one display, set `devices` to
+an array containing its returned selector. To use both, include both selectors:
+
+```jsonc
+"devices": ["<Pro selector>", "<Dot selector>"]
+```
+
+Replace the placeholders with values from `sidepulse list --json`. Each device must be in Manual
+mode. LED counts are inferred from each model. An explicitly selected device must be present; there
+is no automatic fallback. If multiple devices of the preferred model are connected, select
+explicitly. An empty or duplicate selection is rejected.
+
+Legacy `device` and optional `ledCount` (`8` for Pro or `2` for Dot) still work, but cannot be mixed
+with `devices`. Remove the legacy keys to enable automatic selection. `--device` overrides saved
+selection with one device and infers its count, unless `--led-count` is also passed. A count
+mismatch produces an error. Then run:
 
 ```sh
 bun run start
@@ -135,6 +153,10 @@ bun run start
 
 Omit `duration` for continuous foreground operation. Ctrl-C or SIGTERM stops the controller and
 attempts cleanup. It installs no service and does not restart automatically after failure.
+
+Selection is resolved once at startup. A live write failure stops the controller; cleanup attempts
+off on every selected display and clears the one power scope, even if one display is unavailable. It
+never redirects writes to another device. Restart after reconnecting or changing selection.
 
 ## Why this setup?
 
@@ -185,6 +207,17 @@ Unknown status takes priority and suppresses completion flashes. Pending input a
 priority over completion and working animations. Idle remote servers do not select the scanner.
 Background work follows the same locality rule.
 
+On Dot, local work uses staggered cyan pulses; remote work uses two synchronized cyan pulses and a
+pause (1.2 seconds per cycle). Completion lights both LEDs cyan, then purple, holds for three
+seconds, and fades out. Pro completion lasts 5,030 ms and Dot completion 4,350 ms, each measured
+from its own write acknowledgement. With both displays selected, each resumes current activity
+independently.
+
+Startup plays once before monitoring: Pro retains Ball Bounce (4,720 ms); Dot fades both LEDs in
+purple and out together (900 ms each, 1,800 ms total), without bouncing or holding. Both end off.
+When both are selected, monitoring starts after both startup programs finish. The retained asset
+name `startup-ball-bounce-2.LED` now contains the Dot fade.
+
 If one task completes while another continues, the completion animation plays once, then the
 controller recomputes whether to resume rolling or scanning. Final completion ends off. New work can
 interrupt final completion. Historical and replayed completions are suppressed after
@@ -234,7 +267,7 @@ configuration; there is no hot reload. Unknown keys and invalid values fail befo
 | `--live-animations`           | Enable LEDs                       |
 | `--live-power`                | Enable power reports              |
 | `--device <selector>`         | Select the device                 |
-| `--led-count 2\|8`            | Set the LED count                 |
+| `--led-count 2\|8`            | Validate a single device's count  |
 | `--animation-dir <directory>` | Load custom animations            |
 | `--duration <seconds>`        | Stop after 1–86400 seconds        |
 | `--url <origin>`              | Override one environment's origin |
@@ -298,10 +331,11 @@ assertion or establish post-completion sleep.
 
 Remaining gaps include live outage/recovery, mixed T3 versions, detached background work,
 cross-environment delegation, remote-only power, longer/post-completion closed-lid checks, live
-failure cleanup, and physical verification of the newest startup/scanner and two-LED programs. An
-intermittent early-darkness report remains unresolved; timestamped diagnostics were added for a
-recurrence. Physical lid-event handling, service installation, and unattended deployment remain
-deferred. Focus-light and provider-color features are proposals.
+failure cleanup, and instrumented playback timing. The user visually accepted both displays'
+animations, noting differences in brightness and color whose cause is unverified. An intermittent
+early-darkness report remains unresolved; timestamped diagnostics were added for a recurrence.
+Physical lid-event handling, service installation, and unattended deployment remain deferred.
+Focus-light and provider-color features are proposals.
 
 See the [architecture decision registry](docs/adr/README.md) for the reasons behind the
 status-stream boundary, separate LED and power outputs, connection recovery, and other choices. It

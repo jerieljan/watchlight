@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Effect } from "effect";
-import { configDirectory, type Options } from "./config";
+import { configDirectory } from "./config";
+import type { ResolvedOptions } from "./devices";
 import { AnimationOutput } from "./animations";
 import { PowerOutput } from "./power";
 
@@ -65,16 +66,9 @@ export function lockController() {
   return { update, release: () => rmSync(path, { recursive: true }) };
 }
 
-export function cleanup(config: Options) {
+export function cleanup(config: ResolvedOptions) {
   // Power release is attempted even when the device has been unplugged.
   const power = config.livePower ? new PowerOutput().close() : Effect.void;
-  const leds = config.liveAnimations
-    ? AnimationOutput.open(
-        config.device,
-        config.animationDir,
-        config.ledCount,
-      ).pipe(Effect.flatMap((writer) => writer.write("immediate-off")))
-    : Effect.void;
   const attempt = <A>(effect: Effect.Effect<A, Error>, message: string) =>
     effect.pipe(
       Effect.match({
@@ -91,7 +85,18 @@ export function cleanup(config: Options) {
         power,
         "Could not clear our power scope; run sidepulse report --scope sidepulse-t3code --state clear",
       ),
-      attempt(leds, "Could not turn LEDs off; check the connected device"),
+      ...(config.liveAnimations
+        ? config.displays.map((display) =>
+            attempt(
+              AnimationOutput.open(
+                display.device,
+                config.animationDir,
+                display.ledCount,
+              ).pipe(Effect.flatMap((writer) => writer.write("immediate-off"))),
+              `Could not turn LEDs off; check ${display.device}`,
+            ),
+          )
+        : []),
     ],
     { concurrency: "unbounded" },
   );

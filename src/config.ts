@@ -20,11 +20,12 @@ export interface EnvironmentOptions {
 }
 export interface Options {
   environments: EnvironmentOptions[];
-  ledCount: 2 | 8;
+  ledCount: 2 | 8 | undefined;
   duration: number | undefined;
   liveAnimations: boolean;
   livePower: boolean;
-  device: string;
+  device: string | undefined;
+  devices: string[] | undefined;
   animationDir: string;
 }
 export function options(args: string[]): Options {
@@ -119,16 +120,22 @@ export function options(args: string[]): Options {
     "liveAnimations",
     "livePower",
     "device",
+    "devices",
     "animationDir",
   ]);
   for (const key of Object.keys(saved))
     if (!allowed.has(key))
       throw new Error("Unknown configuration key; see config.example.jsonc");
+  if ("devices" in saved && ("device" in saved || "ledCount" in saved))
+    throw new Error("Use devices or legacy device/ledCount settings, not both");
   const config: Record<string, unknown> = {
     ...saved,
     ...(process.env.T3_URL ? { url: process.env.T3_URL } : {}),
     ...(process.env.T3_TOKEN ? { token: process.env.T3_TOKEN } : {}),
     ...flags,
+    ...("device" in flags
+      ? { devices: undefined, ledCount: flags.ledCount }
+      : {}),
     ...(consoleOnly ? { livePower: false, liveAnimations: false } : {}),
   };
   const string = (key: string, source = config): string | undefined => {
@@ -142,9 +149,23 @@ export function options(args: string[]): Options {
     if (typeof value !== "boolean") throw new Error(`Invalid ${key}`);
     return value;
   };
-  const ledCount = config.ledCount ?? 8;
-  if (ledCount !== 2 && ledCount !== 8)
+  const ledCount = config.ledCount;
+  if (ledCount !== undefined && ledCount !== 2 && ledCount !== 8)
     throw new Error("LED count must be 2 or 8");
+  const devices = config.devices;
+  if (devices !== undefined) {
+    if (
+      !Array.isArray(devices) ||
+      !devices.length ||
+      devices.some((device) => typeof device !== "string" || !device.trim()) ||
+      new Set(devices).size !== devices.length
+    )
+      throw new Error(
+        "devices must be a nonempty array of unique device selectors",
+      );
+    if (ledCount !== undefined)
+      throw new Error("LED count is inferred for devices; omit --led-count");
+  }
   const duration = config.duration;
   if (
     duration !== undefined &&
@@ -251,7 +272,8 @@ export function options(args: string[]): Options {
     duration,
     liveAnimations: boolean("liveAnimations"),
     livePower: boolean("livePower"),
-    device: string("device") ?? "/Volumes/SidePulse",
+    device: string("device"),
+    devices: devices as string[] | undefined,
     animationDir: isAbsolute(animationDir)
       ? animationDir
       : join(dirname(path), animationDir),

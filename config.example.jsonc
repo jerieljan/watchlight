@@ -24,9 +24,11 @@
   ],
   "liveAnimations": true,
   "livePower": true,
-  // Defaults shown here; these two keys can be omitted.
-  "device": "/Volumes/SidePulse",
-  "ledCount": 8,
+  // Omit selection to prefer a connected Pro, then Dot.
+  // Select either or both using selectors from: sidepulse list --json
+  // "devices": ["<Pro selector>", "<Dot selector>"],
+  // LED counts are inferred separately for each model.
+  // Legacy "device" and optional "ledCount" remain supported instead of "devices".
   // Optional: duration in seconds; omit for continuous operation.
   // Optional: animationDir; omit to use the bundled programs.
 }
