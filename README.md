@@ -56,17 +56,24 @@ Clone or download this repository, open its directory, and install the locked de
 bun install --frozen-lockfile
 ```
 
-Copy the example configuration outside the repository:
+Copy both example files outside the repository:
 
 ```sh
 mkdir -p ~/.config/sidepulse-t3code
 chmod 700 ~/.config/sidepulse-t3code
 cp config.example.jsonc ~/.config/sidepulse-t3code/config.jsonc
-chmod 600 ~/.config/sidepulse-t3code/config.jsonc
+cp servers.example.jsonc ~/.config/sidepulse-t3code/servers.jsonc
+chmod 600 ~/.config/sidepulse-t3code/servers.jsonc
 ```
 
-If you use `XDG_CONFIG_HOME`, place it at `$XDG_CONFIG_HOME/sidepulse-t3code/config.jsonc` instead.
-JSONC accepts comments and trailing commas.
+Both files are required. If you use `XDG_CONFIG_HOME`, place them in
+`$XDG_CONFIG_HOME/sidepulse-t3code` instead. JSONC accepts comments and trailing commas.
+`config.jsonc` holds general settings; its sibling `servers.jsonc` holds connection details. An
+optional `serversFile` setting changes the private file location. Relative paths resolve beside
+`config.jsonc`, including when using `--config`; absolute paths also work. Missing files stop
+startup, including when connection overrides are supplied. Inline connection settings are rejected.
+Agents can edit general settings without reading the private file. This separation does not change
+an agent's filesystem permissions.
 
 On each machine running T3, issue a dedicated read-only bearer credential using its CLI:
 
@@ -75,7 +82,7 @@ t3 auth session issue --scope orchestration:read --label sidepulse-t3code --ttl 
 ```
 
 Check `t3 auth session issue --help` against your installed version. Paste the output into the
-corresponding environment's `token` in your private configuration.
+corresponding environment's `token` in your private `servers.jsonc`.
 
 This is different from the `t3 pair` that you would normally use and cannot be used here directly.
 It's on you to manage their expiry and auth. Restart the controller after editing credentials. Never
@@ -91,10 +98,11 @@ For each entry in `environments`, set:
 - `local`: `true` when work executes on the Mac running this controller. Omitted or `false` means
   remote, regardless of the entry's name or URL.
 
-**See [config.example.jsonc](config.example.jsonc) for local and remote entries.** Configure each
+**See [servers.example.jsonc](servers.example.jsonc) for local and remote entries.** Configure each
 server once. Duplicate IDs and normalized origins are rejected, but different aliases for the same
-server cannot be detected. Token-bearing files must exclude group/other access; use permissions
-`600`.
+server cannot be detected. The separate servers file must exclude group/other access even when it
+has no saved tokens; use permissions `600`. It accepts only an `environments` array. Put brightness,
+device selection, duration, and other general settings in `config.jsonc`.
 
 ### Check the connection first
 
@@ -260,6 +268,31 @@ slept.
 Flags override environment variables, which override saved settings. Restart after changing
 configuration; there is no hot reload. Unknown keys and invalid values fail before outputs start.
 
+Set `brightness` to a percentage from 0 to 100 in your private config. Omitted means 100; the
+example config uses 30. Zero keeps the LEDs dark while activity monitoring and sleep prevention
+continue. The setting applies to every selected display and all animations.
+
+For a daily schedule, add:
+
+```jsonc
+"brightnessSchedule": [
+  { "at": "08:00", "brightness": 30 },
+  { "at": "20:00", "brightness": 5 }
+]
+```
+
+These are starting values to adjust by eye, not calibrated perceived brightness. Times use the local
+clock and time zone of the Mac running this controller. The latest entry applies until the next,
+including across midnight; a nonempty schedule overrides `brightness` for the entire day. Entries
+may be in any order but times must be unique and use 24-hour `HH:MM`. An omitted or empty schedule
+uses `brightness` all day. No weekday or separate time-zone settings are provided.
+
+Schedules are reevaluated during the normal 250 ms output loop, including after resume or clock
+changes. Looping animations restart at the new level. Startup and completion already playing finish
+at their original level before the next animation uses the new level (up to about five seconds).
+This avoids replaying completion or extending its deadline. Console display intents include the
+requested brightness; accepted-write logs show the level sent. Restart after editing the config.
+
 | Option                        | Purpose                           |
 | ----------------------------- | --------------------------------- |
 | `--config <path>`             | Use another config file           |
@@ -277,11 +310,6 @@ configuration; there is no hot reload. Unknown keys and invalid values fail befo
 `T3_URL`, `T3_TOKEN`, `--url`, and `--local-session` apply only when exactly one environment is
 configured. Ambiguous multi-environment connection overrides are rejected. Output and duration
 options apply to the whole controller.
-
-The legacy top-level `url`, `token`, `localSession`, and `local` format remains supported as one
-environment named `local`. That name alone does not establish locality. Use either that format or
-`environments`, not both. When migrating an existing local configuration, add `"local": true` before
-restarting to retain rolling output.
 
 An entry can use `localSession: true` instead of a saved token. At most one entry may do so; it
 requires loopback and a duration of at most 300 seconds. The local CLI data directory must

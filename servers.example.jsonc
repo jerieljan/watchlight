@@ -1,0 +1,24 @@
+{
+  // PRIVATE: copy to ~/.config/sidepulse-t3code/servers.jsonc and chmod 600.
+  // URLs and tokens belong only in your private copy. Never commit them.
+  // Agents changing general settings should not read this file.
+  // On each machine running T3, issue a read-only bearer token:
+  // t3 auth session issue --scope orchestration:read --label sidepulse-t3code --ttl 30d --token-only
+  // Paste the output into token below. Renew before expiry and restart.
+  // A short-lived t3 pair code is not a bearer token.
+  "environments": [
+    {
+      "id": "local",
+      "local": true,
+      "url": "http://127.0.0.1:3773/",
+      "token": "REPLACE_WITH_YOUR_TOKEN",
+    },
+    // Add more entries with unique IDs, origins, and server-specific tokens:
+    // {
+    //   "id": "remote",
+    //   "local": false, // Remote is the default when omitted.
+    //   "url": "https://t3.example.invalid/",
+    //   "token": "REPLACE_WITH_REMOTE_TOKEN",
+    // },
+  ],
+}

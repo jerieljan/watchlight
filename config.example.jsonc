@@ -1,29 +1,24 @@
 {
-  // Copy to ~/.config/sidepulse-t3code/config.jsonc and chmod 600.
-  // Replace both values. Use a credential with only orchestration:read.
-  // On the machine running T3, scoped pairing is available with:
-  // t3 pair --scope orchestration:read --label sidepulse-t3code
-  // Pairing tokens are short-lived; do not paste one into "token" below.
-  // This controller needs a bearer token. Issue one directly with:
-  // t3 auth session issue --scope orchestration:read --label sidepulse-t3code --ttl 30d --token-only
-  // Paste that output into "token" in your private config. Renew before expiry.
-  "environments": [
-    {
-      "id": "local",
-      "local": true,
-      "url": "http://127.0.0.1:3773/",
-      "token": "REPLACE_WITH_YOUR_TOKEN",
-    },
-    // Add more entries with unique IDs, origins, and server-specific tokens:
-    // {
-    //   "id": "remote",
-    //   "local": false, // Remote is the default when omitted.
-    //   "url": "https://t3.example.invalid/",
-    //   "token": "REPLACE_WITH_REMOTE_TOKEN",
-    // },
-  ],
+  // General settings: copy to ~/.config/sidepulse-t3code/config.jsonc.
+  // Keep URLs and tokens in the separate private file, not here.
+  // Agents editing display settings do not need to read serversFile.
+  // Both files are required. Copy servers.example.jsonc beside this file
+  // as servers.jsonc and chmod 600. That is the default private file location.
+  // Relative paths resolve beside this config, including with --config.
+  // Restart after editing either file. Connection settings are not allowed here.
+  // Optional override: "serversFile": "/private/path/servers.jsonc",
   "liveAnimations": true,
   "livePower": true,
+  // Percent of animation brightness: 0 turns LEDs off; power tracking continues.
+  // Omitted brightness defaults to 100. This example uses a gentler 30%.
+  "brightness": 30,
+  // Optional daily schedule, using the clock/time zone of the Mac running this app.
+  // When enabled, the latest entry applies until the next, including overnight.
+  // Entries override brightness; order does not matter. Restart after editing.
+  // "brightnessSchedule": [
+  //   { "at": "08:00", "brightness": 30 },
+  //   { "at": "20:00", "brightness": 5 },
+  // ],
   // Omit selection to prefer a connected Pro, then Dot.
   // Select either or both using selectors from: sidepulse list --json
   // "devices": ["<Pro selector>", "<Dot selector>"],

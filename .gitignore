@@ -5,5 +5,8 @@ node_modules/
 *.local.json
 config.jsonc
 config.local.jsonc
+servers.jsonc
+servers.local.jsonc
+auth.jsonc
 *.pem
 *.key

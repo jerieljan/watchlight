@@ -1,5 +1,19 @@
 # Research sources
 
+## Brightness compatibility — 2026-11-17
+
+Installed Sidepulse `0.2.4.dev39+g20ca7fdd6` implements `led_status.apply_brightness` by inserting
+`brightness N` (0–255), or scaling existing authored brightness instructions. The controller follows
+that approach and uses explicit off for zero. Its `write` command has no brightness flag. The
+[upstream LED format](https://github.com/inteliwear/sidepulse/blob/main/LEDS_FORMAT.md) also
+documents brightness as RGB scaling, resetting to 255 when a program is parsed without an
+instruction. This is source and simulator evidence, not verification of the Mac mini's firmware.
+
+Direct Bun checks loaded the installed package's `sdled.wasm` using the exports documented by its
+`led_wasm.py` wrapper. All bundled programs passed 80 parses covering their applicable LED counts at
+0, 1, 5, 30 and 100 percent. Simulator output for a white program matched the expected RGB values at
+0, 5, 30 and 100 percent. These checks sent no hardware writes.
+
 These dated notes record what was inspected at the time. Descriptions of this project's
 implementation inside older notes are historical comparisons, not current behavior. See
 [README](../README.md) and [handoff](handoff.md) for the current implementation and validation

@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { brightnessAt } from "./brightness";
 import {
   AnimationOutput,
   startupDurationMs,
@@ -107,7 +108,10 @@ export async function runController(config: ResolvedOptions) {
         animations,
         (display) =>
           Effect.gen(function* () {
-            yield* display.writer.write("startup-ball-bounce");
+            yield* display.writer.write(
+              "startup-ball-bounce",
+              brightnessAt(config),
+            );
             yield* Effect.sleep(startupDurationMs(display.ledCount));
             yield* display.writer.write("immediate-off");
           }),
@@ -115,12 +119,14 @@ export async function runController(config: ResolvedOptions) {
       );
       const changed = () => {
         const now = performance.now();
+        const brightness = brightnessAt(config);
         output.write(
           state.intent(now, outputs[0]?.id),
           outputs.map((display) => ({
             device: display.device,
             ledCount: display.ledCount,
             animation: state.intent(now, display.id).animation,
+            brightness,
           })),
         );
       };
@@ -146,7 +152,10 @@ export async function runController(config: ResolvedOptions) {
                   performance.now(),
                   display.id,
                 ).animation;
-                const written = yield* display.writer.write(animation);
+                const written = yield* display.writer.write(
+                  animation,
+                  brightnessAt(config),
+                );
                 if (written && animation === "lid-open")
                   state.completionWritten(performance.now(), display.id);
               }),

@@ -8,7 +8,10 @@ import { cleanup, lockController } from "./lifecycle";
 if (process.argv.includes("--help")) {
   console.log(`Usage: bun run start [--config path] [options]
 Reads ~/.config/sidepulse-t3code/config.jsonc (or XDG_CONFIG_HOME).
-Configure environments: [{ id, url, token, local: true }] for local streams.
+Both config.jsonc and its sibling servers.jsonc are required.
+Optional serversFile overrides the private path, relative to the config.
+The private file contains environments: [{ id, url, token, local: true }].
+Keep serversFile permissions 600. Inline connection settings are rejected.
 Omit local (or set false) for remote streams, which use the cyan scanner.
 Flags override environment variables, which override saved configuration.
 --url <origin>          T3_URL also supported (single environment only)
@@ -20,6 +23,8 @@ Flags override environment variables, which override saved configuration.
 --device <selector> --led-count 2|8 --animation-dir <directory>
 Configure devices: ["<selector>", "<selector>"] to drive both displays.
 LED count is inferred. --device overrides saved selection with one device.
+Configure brightness: 0–100 percent; optional brightnessSchedule entries
+use { at: "HH:MM", brightness: 5 } in this Mac's local time. Restart to reload.
 Credentials: saved token or T3_TOKEN. You manage renewal. Bundled animations
 are used by default. No service is installed and no settings are changed.`);
 } else {

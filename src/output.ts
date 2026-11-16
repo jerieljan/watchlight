@@ -4,6 +4,7 @@ export interface DisplayIntent {
   device: string | undefined;
   ledCount: 2 | 8;
   animation: Animation;
+  brightness: number;
 }
 
 const countSpecific = new Set([

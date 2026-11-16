@@ -32,6 +32,11 @@ discovery when selection is omitted. This replaces the initial single-display sc
 double pulses and whole-pair purple startup fade are implemented; physical validation is tracked in
 the handoff. Dot startup fade supersedes the two-LED bounce in ADR-0010.
 
+Accepted extension:
+[ADR-0013: Configure brightness with a daily local schedule](0013-brightness-schedule.md), recorded
+2026-11-17. Adds global brightness and daily host-local scheduling while preserving separate power
+intent and finite animation deadlines.
+
 ## Superseded choices
 
 These are preserved in the relevant record's alternatives and consequences, not current defaults.

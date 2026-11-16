@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, type ParseError } from "jsonc-parser";
+import { parseBrightness, type BrightnessOptions } from "./brightness";
 
 export const configDirectory = join(
   process.env.XDG_CONFIG_HOME || join(homedir(), ".config"),
@@ -18,7 +19,7 @@ export interface EnvironmentOptions {
   localSession: boolean;
   token: string | undefined;
 }
-export interface Options {
+export interface Options extends BrightnessOptions {
   environments: EnvironmentOptions[];
   ledCount: 2 | 8 | undefined;
   duration: number | undefined;
@@ -30,7 +31,6 @@ export interface Options {
 }
 export function options(args: string[]): Options {
   let path = join(configDirectory, "config.jsonc");
-  let explicitPath = false;
   let consoleOnly = false;
   const flags: Record<string, unknown> = {};
   const values: Record<string, string> = {
@@ -65,7 +65,6 @@ export function options(args: string[]): Options {
       throw new Error(`Missing value for ${key}`);
     if (key === "--config") {
       path = value;
-      explicitPath = true;
     } else if (valueKey)
       flags[valueKey] =
         key === "--duration" || key === "--led-count" ? Number(value) : value;
@@ -84,54 +83,81 @@ export function options(args: string[]): Options {
     )
       throw new Error("Invalid config.jsonc object");
     saved = parsed as Record<string, unknown>;
-    if (
-      (saved.token ||
-        (Array.isArray(saved.environments) &&
-          saved.environments.some((entry) => entry?.token))) &&
-      statSync(path).mode & 0o077
-    )
-      throw new Error(
-        "Config containing a token must have permissions 600 (chmod 600)",
-      );
   } catch (error) {
-    if (
-      !(
-        error &&
-        typeof error === "object" &&
-        "code" in error &&
-        error.code === "ENOENT" &&
-        !explicitPath
-      )
-    )
-      throw new Error(
-        error instanceof Error && !("code" in error)
-          ? error.message
-          : "Cannot read configuration file",
-      );
+    throw new Error(
+      error instanceof Error && !("code" in error)
+        ? error.message
+        : "Cannot read required config.jsonc; check its path and permissions",
+    );
   }
+  if (
+    ["environments", "url", "token", "localSession", "local"].some(
+      (key) => key in saved,
+    )
+  )
+    throw new Error(
+      "Connection settings belong in servers.jsonc, not config.jsonc",
+    );
   const allowed = new Set([
-    "environments",
-    "url",
-    "token",
     "ledCount",
     "duration",
-    "localSession",
-    "local",
     "liveAnimations",
     "livePower",
     "device",
     "devices",
     "animationDir",
+    "brightness",
+    "brightnessSchedule",
+    "serversFile",
   ]);
   for (const key of Object.keys(saved))
     if (!allowed.has(key))
       throw new Error("Unknown configuration key; see config.example.jsonc");
   if ("devices" in saved && ("device" in saved || "ledCount" in saved))
     throw new Error("Use devices or legacy device/ledCount settings, not both");
+  let serverSettings: Record<string, unknown> = {};
+  {
+    const serversFile =
+      saved.serversFile === undefined ? "servers.jsonc" : saved.serversFile;
+    if (typeof serversFile !== "string" || !serversFile.trim())
+      throw new Error("serversFile must be a nonempty path");
+    const serversPath = isAbsolute(serversFile)
+      ? serversFile
+      : join(dirname(path), serversFile);
+    try {
+      // URLs are private too. Check permissions before reading any contents.
+      if (statSync(serversPath).mode & 0o077)
+        throw new Error("serversFile must have permissions 600 (chmod 600)");
+      const errors: ParseError[] = [];
+      const parsed: unknown = parse(readFileSync(serversPath, "utf8"), errors, {
+        allowTrailingComma: true,
+      });
+      if (
+        errors.length ||
+        !parsed ||
+        typeof parsed !== "object" ||
+        Array.isArray(parsed)
+      )
+        throw new Error("Invalid serversFile JSONC object");
+      serverSettings = parsed as Record<string, unknown>;
+      if (Object.keys(serverSettings).some((key) => key !== "environments"))
+        throw new Error("serversFile accepts only an environments array");
+      if (
+        !Array.isArray(serverSettings.environments) ||
+        !serverSettings.environments.length
+      )
+        throw new Error("serversFile requires a nonempty environments array");
+    } catch (error) {
+      throw new Error(
+        error instanceof Error && !("code" in error)
+          ? error.message
+          : "Cannot read serversFile; check its path and permissions",
+      );
+    }
+  }
   const config: Record<string, unknown> = {
     ...saved,
-    ...(process.env.T3_URL ? { url: process.env.T3_URL } : {}),
-    ...(process.env.T3_TOKEN ? { token: process.env.T3_TOKEN } : {}),
+    ...serverSettings,
     ...flags,
     ...("device" in flags
       ? { devices: undefined, ledCount: flags.ledCount }
@@ -175,18 +201,8 @@ export function options(args: string[]): Options {
       duration > 86400)
   )
     throw new Error("Duration must be 1–86400 seconds");
-  const entries = config.environments;
-  if (entries !== undefined && (!Array.isArray(entries) || !entries.length))
-    throw new Error("environments must be a nonempty array");
+  const entries = serverSettings.environments as unknown[];
   if (
-    entries !== undefined &&
-    ["url", "token", "localSession", "local"].some((key) => key in saved)
-  )
-    throw new Error(
-      "Use environments or top-level connection settings, not both",
-    );
-  if (
-    Array.isArray(entries) &&
     entries.length > 1 &&
     (process.env.T3_URL ||
       process.env.T3_TOKEN ||
@@ -196,21 +212,18 @@ export function options(args: string[]): Options {
     throw new Error("Connection overrides require a single environment");
   const ids = new Set<string>();
   const origins = new Set<string>();
-  const environments = (
-    Array.isArray(entries) ? entries : [{ id: "local", ...config }]
-  ).map((entry: unknown): EnvironmentOptions => {
+  const environments = entries.map((entry: unknown): EnvironmentOptions => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry))
       throw new Error("Invalid environment entry");
     const source = entry as Record<string, unknown>;
     if (
-      entries !== undefined &&
       Object.keys(source).some(
         (key) => !["id", "url", "token", "localSession", "local"].includes(key),
       )
     )
       throw new Error("Unknown environment key");
     const connection =
-      entries !== undefined && Array.isArray(entries) && entries.length === 1
+      entries.length === 1
         ? {
             ...source,
             ...(process.env.T3_URL ? { url: process.env.T3_URL } : {}),
@@ -230,7 +243,9 @@ export function options(args: string[]): Options {
     try {
       url = new URL(string("url", connection) ?? "");
     } catch {
-      throw new Error("Supply a valid T3 URL in config, T3_URL, or --url");
+      throw new Error(
+        "Supply a valid T3 URL in servers.jsonc, T3_URL, or --url",
+      );
     }
     const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
     if (
@@ -255,7 +270,7 @@ export function options(args: string[]): Options {
       );
     if (!localSession && !token)
       throw new Error(
-        "Supply a token in config or T3_TOKEN, or use --local-session",
+        "Supply a token in servers.jsonc or T3_TOKEN, or use --local-session",
       );
     if (localSession && (duration === undefined || duration > 300))
       throw new Error(
@@ -267,6 +282,7 @@ export function options(args: string[]): Options {
     throw new Error("Only one temporary local session is supported");
   const animationDir = string("animationDir") ?? bundledAnimations;
   return {
+    ...parseBrightness(config),
     environments,
     ledCount,
     duration,

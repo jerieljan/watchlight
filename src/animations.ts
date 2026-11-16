@@ -1,6 +1,7 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect } from "effect";
+import { applyBrightness } from "./brightness";
 import { selectDisplays } from "./devices";
 import { animationFile } from "./output";
 import { sidepulseCommand as command } from "./sidepulse";
@@ -25,6 +26,7 @@ const presets: Program[] = [
 
 export class AnimationOutput {
   private previous: Program | undefined;
+  private previousBrightness: number | undefined;
   private constructor(
     readonly device: string,
     readonly programs: Map<Program, string>,
@@ -65,10 +67,17 @@ export class AnimationOutput {
     });
   }
 
-  write(animation: Program) {
+  write(animation: Program, brightness = 100) {
     const self = this;
     return Effect.gen(function* () {
-      if (self.previous === animation) return false;
+      if (
+        self.previous === animation &&
+        (self.previousBrightness === brightness ||
+          animation === "immediate-off" ||
+          animation === "lid-open" ||
+          animation === "startup-ball-bounce")
+      )
+        return false;
       // Avoid creating a replacement folder if a mounted drive disappeared.
       if (!self.device.startsWith("usb:"))
         yield* Effect.tryPromise({
@@ -82,12 +91,16 @@ export class AnimationOutput {
       const program = self.programs.get(animation);
       if (!program) return yield* Effect.fail(new Error("Missing animation"));
       // Finish (or time out) the current write before cleanup can write off.
-      yield* command(["write", "--device", self.device, "-"], program).pipe(
-        Effect.uninterruptible,
-      );
+      yield* command(
+        ["write", "--device", self.device, "-"],
+        animation === "immediate-off"
+          ? program
+          : applyBrightness(program, brightness),
+      ).pipe(Effect.uninterruptible);
       self.previous = animation;
+      self.previousBrightness = brightness;
       console.error(
-        `${new Date().toISOString()} LED write accepted: ${animation} (${self.device})`,
+        `${new Date().toISOString()} LED write accepted: ${animation} (${self.device}, ${brightness}%)`,
       );
       return true;
     });

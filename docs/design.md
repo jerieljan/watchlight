@@ -8,6 +8,46 @@ known limits.
 See the [ADR registry](adr/README.md) for decision rationale, and superseded choices. This document
 retains the detailed behavior and historical MVP context.
 
+## Separate connection configuration — accepted 2026-11-17
+
+Require `config.jsonc` for general settings and a sibling private `servers.jsonc` object containing
+only the nonempty `environments` array. An optional `serversFile` override resolves relative to the
+selected config or accepts an absolute path. Missing files stop startup. Reject inline connection
+settings and remove the single-server shorthand. The user explicitly chose this strict format over
+backward compatibility. Existing CLI/environment connection overrides retain their single-server
+restriction and precedence but do not replace either required file. Resolve both before output setup
+and pass only resolved options to the worker. Neither file is hot-reloaded.
+
+Require the private file to exclude group/other access before reading it, even for tokenless
+connections, because URLs are sensitive too. Errors must not include file contents, URLs or tokens.
+General settings do not require private-file permissions. Agents editing general settings should not
+read the private file. Separation supports selective access but does not establish an
+operating-system access boundary. Examples contain placeholders; private files are ignored by Git.
+
+## Brightness and daily schedule — accepted 2026-11-17
+
+The user requested brightness controls and a basic schedule after moving the Dot to a Mac mini.
+`brightness` sets a global percentage from 0 to 100, defaulting to 100 for existing configurations.
+`brightnessSchedule` contains daily `{ at: "HH:MM", brightness: number }` changes in the controller
+host's local time. A nonempty schedule overrides the base percentage throughout the day; the last
+entry carries across midnight. Empty or omitted schedules use the base value. Unique times are
+sorted during configuration loading. Configuration edits require restart.
+
+Apply the level to every selected display, including startup, completion and attention, through
+Sidepulse's existing program brightness instruction. Preserve authored brightness steps by scaling
+them. Zero sends explicit off; it does not change activity, completion bookkeeping or power intent.
+The output loop reevaluates wall time every pass rather than queuing timers, so resume and clock
+changes select the current period. Daylight-saving repeated hours repeat the corresponding local
+period; skipped hours select the latest entry at the new local time.
+
+Brightness changes rewrite looping programs once and restart their phase. Do not replay startup or
+completion solely to change brightness; those short finite programs retain the level selected at
+their initial write, and the next program uses the latest level. Existing semantic interruptions
+still apply. No completion deadline changes arise solely from brightness. Console intents show the
+requested percentage; accepted writes record the sent percentage. Separate per-device levels,
+weekdays, explicit time zones, smooth host-driven fades and hot reload are outside this first
+version. See [ADR-0013](adr/0013-brightness-schedule.md) and the handoff for validation limits.
+
 ## Dot support plan — accepted 2026-11-16
 
 The user requested configuration-driven selection of Pro, Dot, or both, superseding the initial
@@ -32,10 +72,10 @@ not discover hardware; it shows both model variants when count is unknown.
 ## Locality animation — accepted 2026-11-15
 
 The user authorized implementing the first extension. Each configured environment accepts
-`local: true` for work executed on this Mac. Omitted `local` or `local: false` means remote,
-including in the legacy single-environment format. Validate an explicitly supplied value as a
-boolean. Do not infer locality from environment ID, origin, or temporary-credential mode. Existing
-local configurations need the explicit flag before restart to retain rolling output.
+`local: true` for work executed on this Mac. Omitted `local` or `local: false` means remote, in each
+servers-file entry. Validate an explicitly supplied value as a boolean. Do not infer locality from
+environment ID, origin, or temporary-credential mode. Existing local configurations need the
+explicit flag before restart to retain rolling output.
 
 Use the existing busy-state definition, including waiting runs and background work. Any busy remote
 environment selects the cyan KITT-style bouncing `cyan-scanner`; otherwise busy local work selects
@@ -119,10 +159,11 @@ installed versions.
 ## Multiple environments — accepted 2026-11-15
 
 Use an explicit `environments` array of unique IDs, origins, and dedicated read-only credentials.
-Keep output settings and duration global. Preserve the original single-server configuration as
-shorthand; connection flags/environment variables may override only a single configured environment.
-Reject ambiguous multi-environment overrides, duplicate IDs/origins, and insecure token-bearing
-configuration files. Credentials remain user-managed and changes require restarting.
+Keep output settings and duration global. The required two-file format above supersedes the original
+single-server shorthand; connection flags/environment variables may override only a single
+configured environment. Reject ambiguous multi-environment overrides, duplicate IDs/origins, and
+insecure token-bearing configuration files. Credentials remain user-managed and changes require
+restarting.
 
 Each environment owns its thread cache, sequence cursor, replay suppression, synchronization health,
 and reconnect backoff. A terminal authentication or protocol failure marks only that environment
