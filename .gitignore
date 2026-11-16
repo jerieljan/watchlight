@@ -3,3 +3,7 @@ node_modules/
 .env
 .env.*
 *.local.json
+config.jsonc
+config.local.jsonc
+*.pem
+*.key

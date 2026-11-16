@@ -2,7 +2,7 @@
 
 ## Current authorization
 
-Read `docs/handoff.md` before continuing work or validating the project. Read `docs/design.md` before changing behavior or architecture.
+Read `docs/handoff.md` before continuing work or validating the project. Read `docs/design.md` before changing behavior or architecture. Check `docs/adr/README.md` before changing timing, output, recovery, or animation; do not restore a superseded choice without recording a new decision.
 
 The user authorized the MVP, bounded local LED/power checks, removal of Sidepulse's harness hooks, and integration of one T3 activity report with existing sleep prevention. Those hooks are now removed; preserve unrelated hooks and settings. The device stays in Manual mode. The user has authorized the initial repository commit, superseding the planning-stage no-commit restriction. Preserve unrelated uncommitted work; make subsequent commits when requested. Service installation, unattended deployment, and remote validation remain later steps. Revoke temporary validation credentials and clear our power scope when checks finish.
 

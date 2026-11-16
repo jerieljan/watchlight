@@ -1,5 +1,7 @@
 # Research sources
 
+These dated notes record what was inspected at the time. Descriptions of this project's implementation inside older notes are historical comparisons, not current behavior. See [README](../README.md) and [handoff](handoff.md) for the current implementation and validation limits. Recorded versions establish inspection history, not compatibility with every newer release.
+
 ## Scanner implementation checks — 2026-11-15
 
 Added project-specific `cyan-scanner-{2,8}.LED` programs using the same indexed hex-color, duration, pulse, delay, and repeat syntax already used in bundled cyan-roll assets. The eight-LED file is 409 bytes/four physical lines and sweeps 0–7 then 6–1; the two-LED file is 55 bytes/four physical lines and alternates 0–1. Both are below the upstream documented 512-byte/20-line limits. Installed `sidepulse write --dry-run --device <project-local-placeholder> -` returned successfully for each, without writing or sending. This establishes CLI acceptance, not firmware parse or physical timing. No firmware version or live output was inspected. Runtime checks used synthetic state and a process-local fake transport; they did not contact T3 servers or devices.

@@ -1,20 +1,59 @@
-# Desktop app startup recovery — 2026-11-15
+# Handoff
+
+## Current status — 2026-11-16
+
+The MVP and the locality, Ball Bounce, and ten-second reconnect changes are committed through `898380b`. Historical statements below about uncommitted changes, old retry ceilings, and earlier validation queues describe their original sessions; they are not current instructions. The current behavior is documented in [README](../README.md) and [design](design.md).
+
+The controller supports multiple explicitly configured read-only T3 environments, independent connection recovery, combined LED output, and a separate aggregate power signal. Local work rolls; any active remote work selects the scanner. Live startup plays Ball Bounce with a fade. A healthy stream can retain working power indefinitely; each uncertain environment has a thirty-second allowance. Transient retry delays cap at ten seconds. Output checks run every 250 ms.
+
+Recorded physical checks cover local activity across sessions, concurrent top-level completion, awaited native subagents, basic remote activity, simultaneous local/remote completion, power activation/release, and one short closed-lid battery task. The closed-lid check does not isolate Sidepulse as the sole sleep assertion or establish post-completion sleep. Physical startup/scanner timing and the two-LED adaptation remain unverified.
+
+Remaining validation includes live outage/recovery, mixed versions, detached background work, cross-environment delegation, remote-only power, longer/post-completion closed-lid operation, and live failure cleanup. An intermittent early-darkness observation remains unresolved; investigate only on recurrence, stronger evidence, or a new user request. Logs now include timestamps to correlate intent, accepted writes, and observations. Linked environments remains disabled by user preference; do not enable it to run checks.
+
+The last reported foreground controller was running in Rex. Its current process state and loaded revision were not inspected for publication preparation. Do not assume it has loaded recent changes. Keep the dedicated device in Manual mode and retain the Sidepulse service. No service installation or unattended deployment is authorized. Preserve unrelated hooks and settings.
+
+## Publication preparation — 2026-11-16
+
+The user authorized MIT licensing, README preparation with upstream animation attribution, documentation cleanup, and a history-level secret scan. They asked to preserve commit history unless sensitive content requires removal.
+
+Added the project MIT license under the existing Git author's name, package license metadata, and README attribution to Peter Kuhar and Sidepulse. The upstream animation license remains unchanged. The README now covers prerequisites and recorded versions, private configuration, a console-only first run, hardware setup, output behavior, recovery, troubleshooting, and validation limits. Local configuration and private key patterns are ignored to reduce accidental additions. Existing untracked architecture decision records were preserved.
+
+Validation: formatting, lint, TypeScript, CLI help, diff whitespace, and relative links in the edited documentation passed. The root license matches the preserved MIT text with the project copyright holder substituted. Gitleaks 8.30.1 found no secrets in the publication files or Git history. To supplement its diff scan, all 222 unique historical blobs across 129 reachable revisions (including local checkpoint refs) were extracted to a temporary directory and scanned in full with the default rules and redacted reports. These counts describe the repository at review time; automated detection cannot establish that every possible secret is absent. The ordinary local executable path in an old handoff entry was generalized in the current file; no credential or sensitive connection detail was found that warranted rewriting history. The Git author identity remains normal commit metadata.
+
+Before publication, review the README draft and final working tree, then choose the GitHub destination and publish when requested. No GitHub repository, push, commit, runtime restart, live device output, power report, credential action, or system-setting change was performed during this preparation. No automated test suite or CI workflow was added.
+
+The eleven ADRs agree with the README on accepted behavior, superseded choices, proposals, and validation limits. The README links to the registry. Local T3 thread links and the thread catalog were removed before publication.
+
+## Historical validation notes
+
+The following dated entries preserve evidence and context. Newer entries and the current status above supersede older implementation descriptions and next steps. References to no commit, uncommitted work, or a running process are observations from those sessions, not claims about the current checkout or runtime.
+
+## ADR registry — 2026-11-16
+
+Created the [ADR registry](adr/README.md) retrospectively from development history, the design, this handoff, and source evidence. Ten accepted records and one proposed record separate current choices from superseded settings and unapproved extensions. This is a retrospective documentation change, not new behavior authorization.
+
+Git history confirms `6efe4ff` committed Ball Bounce startup and `898380b` committed locality motion and the ten-second reconnect ceiling. These supersede the historical “prepared for commit” and “uncommitted” notes below. This collection did not establish whether the current controller has loaded those changes.
+
+Current open work remains physical scanner/startup observation, the documented failure/power/compatibility validation gaps, and the user's MIT open-source release preparation. Crank focus input and provider colors remain proposals. Early-darkness investigation remains deferred until recurrence or reproducible evidence. Service installation and unattended deployment remain later steps.
+
+Use the registry and newer entries when older next steps conflict.
+
+## Desktop app startup recovery — 2026-11-15
 
 Reduced the transient reconnect ceiling from five minutes to ten seconds for all environments. Opening T3 does not itself emit a network/wake recovery signal, so the prior policy could leave startup waiting for minutes. Prolonged outages now wait 5–10 seconds between attempts; request and synchronization timeouts can add time. Stable-session reset, recovery signals, terminal rejection, and power policy are unchanged. No new test files, live output, controller restart, credentials, service changes, or commit. Restart the utility to load the change.
 
-# Ball Bounce fade and commit — 2026-11-15
+## Ball Bounce fade and commit — 2026-11-15
 
 Added a 900 ms ease-out fade after the supplied two-second hold for both LED counts. Startup now reserves 4,720 ms. Formatting, lint, TypeScript, whitespace checks and CLI dry runs passed. Startup changes are prepared for commit; earlier locality changes remain uncommitted. No live device output or restart performed.
 
-# Ball Bounce startup — 2026-11-15
+## Ball Bounce startup — 2026-11-15
 
 Replaced rainbow with the user's Ball Bounce. Eight LEDs retain the supplied sequence with repeat replaced by off; two LEDs use an alternating adaptation. Playback waits 3,820 ms after acknowledgement before explicit off and normal monitoring. Updated custom asset names and documentation. Formatting, lint, TypeScript and both installed CLI dry runs passed. Physical appearance remains unverified. No live writes, controller restart, credential or power changes, new test files, or commit. Restart to load it. This supersedes the rainbow entry below.
 
-# Startup rainbow implemented — 2026-11-15
+## Startup rainbow implemented — 2026-11-15
 
 Added finite rolling rainbow startup programs for eight and two LEDs. Live worker startup waits 2,400 ms after acknowledgement, explicitly clears output, then begins subscriptions and rendering. Existing shutdown cleanup covers interruption. Console-only mode and reconnects do not play it. Custom directories require the matching startup asset. Formatting, lint, TypeScript, and whitespace checks passed. Installed CLI dry runs accepted both assets; physical timing and appearance remain unverified. No live output, restart, credential action, power report, service change, new test file, or commit performed. Restart the controller to load this change.
 
-# Handoff
 
 ## Locality animation implemented — 2026-11-15
 
@@ -212,7 +251,7 @@ Read `design.md` for the full behavior and `sources.md` for upstream evidence an
 
 ## Local observations from the originating conversation
 
-- `sidepulse` resolves to `/Users/jerieljan/.local/bin/sidepulse` on the MacBook.
+- `sidepulse` was available on PATH on the validation Mac.
 - Observed version: `0.2.4.dev39+g20ca7fdd6`.
 - `sidepulse doctor` reported enabled integrations for Codex, Claude, Grok, Cursor, and Junie.
 - `sidepulse status` showed the originating T3 conversation as a Codex session. Adding independent T3 reporting without removing the old reporting path would duplicate it.
