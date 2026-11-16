@@ -4,9 +4,9 @@ Status: Accepted, 2026-11-17.
 
 ## Context
 
-The user moved the Dot to a Mac mini and found its working animation too bright at night. They
-requested configuration-based brightness controls and a basic schedule. The controller owns direct
-LED programs while Sidepulse handles an independent aggregate power report.
+Full-brightness animations can be too bright at night. Configuration-based brightness controls and a
+daily schedule allow adjustment for ambient lighting. The controller owns direct LED programs while
+Sidepulse handles an independent aggregate power report.
 
 ## Decision
 

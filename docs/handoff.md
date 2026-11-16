@@ -2,58 +2,20 @@
 
 ## Current status — 2026-11-17
 
-Both configuration files are now mandatory, as explicitly requested by the user. `config.jsonc`
-holds general settings; its sibling `servers.jsonc` holds the nonempty environments array. Optional
-`serversFile` changes the private path. Inline connection formats were removed. Missing either file
-stops startup, even with connection overrides. The private file must exclude group/other access,
-including for tokenless entries. Examples and setup guidance describe only this format; no migration
-guide is included. Neither file is hot-reloaded. Private server/auth filenames are ignored by Git.
+Brightness controls, daily schedules and the required two-file configuration format shipped in
+`3449379`. General settings belong in `config.jsonc`; connection details belong in private
+`servers.jsonc`. Inline connection formats are rejected. See [README](../README.md) for setup and
+[ADR-0013](adr/0013-brightness-schedule.md) for brightness behavior.
 
-The user confirmed moving their configuration to the required two-file format. With explicit
-permission, the agent inspected only the general config: no inline connection fields or unknown keys
-were present, and brightness was 30 percent with no schedule enabled at that time. The private
-servers file was not read or modified. The user subsequently confirmed physical brightness changes
-at 30, 100 and 10 percent. Schedule transitions have not yet been observed on hardware; the user
-plans to observe them after pulling these changes on the Mac mini.
+Fixed brightness at 10, 30 and 100 percent has been visually confirmed. Physical schedule
+transitions remain unverified. Direct checks covered schedule boundaries, midnight wrap, clock
+changes, zero brightness and authored brightness scaling. All bundled programs passed 80 installed
+WASM parses; simulated transport covered both models, brightness updates, finite-animation
+preservation and cleanup.
 
-The user authorized committing and pushing the brightness/schedule and configuration split changes.
-No agent-driven controller restart, real connection, credential change, device write, power report
-or new test file was made. Historical references below to inline formats describe older behavior and
-are superseded by the required two-file format.
-
-Twenty-six direct checks passed for required default/explicit files, rejection of old formats,
-permissions, relative/absolute references, examples, overrides and environment validation. Checks
-used disposable configurations with fake credentials. Formatting, lint, TypeScript, Markdown and
-diff whitespace checks passed after the strict-format change.
-
-Brightness controls and a basic daily schedule are implemented. Fixed brightness has user-reported
-physical acceptance; schedule observation remains pending. The user moved the Dot to a Mac mini with
-its own copy of this repository and requested nighttime dimming. `brightness` accepts 0–100 percent
-(omitted: 100); `brightnessSchedule` accepts unique local `HH:MM` change points and wraps across
-midnight. The example uses 30 percent and shows an optional 08:00/20:00 schedule with 30/5 percent.
-These are adjustable examples, not measured comfort levels. See
-[ADR-0013](adr/0013-brightness-schedule.md).
-
-Looping programs refresh when brightness changes. Startup and completion already playing retain
-their level until finished or interrupted by activity, avoiding completion replay or deadline
-extension. Zero sends off without changing power intent. Config edits require restart. No private
-configuration was modified. The Mac mini still needs the updated code/config and a restart before it
-can use these settings; no remote deployment or validation was performed.
-
-Read-only Rex inspection through the user-supplied bundled CLI found the local controller running
-with Pro output and two environment streams. It was left running. No hardware writes, real power
-reports, credential actions, service changes or new test files were made during this work.
-
-Direct standard-input checks covered default and invalid configuration, schedule sorting, exact
-boundaries, midnight wrap, backward clock selection, zero brightness and authored brightness
-scaling. All bundled programs passed 80 installed WASM parses and rendered white RGB values matched
-the configured levels. Simulated transport exercised both model outputs, loop updates, duplicate
-suppression, mute/unmute, startup/completion preservation, attention interruption and off cleanup.
-The simulator checks do not verify the Mac mini's installed firmware or physical schedule
-transitions.
-
-Repository formatting, lint, TypeScript, Markdown formatting, CLI help and diff whitespace checks
-passed. The current changes are prepared for the user-authorized commit and push.
+Twenty-six configuration checks covered required files, rejected old formats, permissions, paths,
+examples and overrides. Formatting, lint, TypeScript and Markdown checks passed. No test files were
+added. Historical references below to inline configuration are superseded by the two-file format.
 
 ## Previous display status — 2026-11-17
 
@@ -413,12 +375,12 @@ issue remains deferred.
 
 ## User-confirmed remote smoke check — 2026-11-15
 
-The user applied the new private JSONC configuration, added one remote Mac mini, and reported that a
-newly created thread targeting that remote worked with timely display behavior. The user reports the
-runtime remains ongoing in Rex. This is user-observed evidence for a basic remote activity check;
-logs, precise timing, output acknowledgements, and installed remote version were not independently
-inspected in this follow-up. No credentials, connection configuration, or machine topology are
-recorded here.
+The user applied the new private JSONC configuration, added one remote environment, and reported
+that a newly created thread targeting that remote worked with timely display behavior. The user
+reports the runtime remains ongoing in Rex. This is user-observed evidence for a basic remote
+activity check; logs, precise timing, output acknowledgements, and installed remote version were not
+independently inspected in this follow-up. No credentials, connection configuration, or machine
+topology are recorded here.
 
 The user explicitly deferred the intermittent early-darkness issue below until recurrence, stronger
 debugging, or reliable reproduction steps. It remains unresolved; do not continue investigating it
@@ -780,7 +742,7 @@ and accepted design supersede their planning-only status statements.
 
 ## Decisions to preserve
 
-- Sidepulse is dedicated to T3 Code activity across the MacBook and headless Mac minis.
+- Sidepulse is dedicated to T3 Code activity across local and remote environments.
 - Direct SSH harness sessions are intentionally unmonitored.
 - No per-harness monitoring integrations, monitored launchers, or remote helper services.
 - Prefer one read-only event subscription per T3 environment over polling.

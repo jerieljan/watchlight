@@ -26,8 +26,8 @@ operating-system access boundary. Examples contain placeholders; private files a
 
 ## Brightness and daily schedule — accepted 2026-11-17
 
-The user requested brightness controls and a basic schedule after moving the Dot to a Mac mini.
-`brightness` sets a global percentage from 0 to 100, defaulting to 100 for existing configurations.
+Brightness controls and a daily schedule support different ambient lighting conditions. `brightness`
+sets a global percentage from 0 to 100, defaulting to 100 for existing configurations.
 `brightnessSchedule` contains daily `{ at: "HH:MM", brightness: number }` changes in the controller
 host's local time. A nonempty schedule overrides the base percentage throughout the day; the last
 entry carries across midnight. Empty or omitted schedules use the base value. Unique times are
@@ -129,9 +129,8 @@ color, not only today's fixed preset name.
 
 ## Agreed scope
 
-T3 Code is the user's primary interface on a MacBook and headless Mac minis. Sidepulse will be
-dedicated to work recorded by T3. Direct Codex, Claude, Pi, OpenCode, or other harness sessions over
-SSH do not need to report.
+Sidepulse displays activity recorded by T3 Code across local and remote environments. Direct Codex,
+Claude, Pi, OpenCode, or other harness sessions over SSH do not need to report.
 
 The user chose this boundary to avoid maintaining per-harness hooks, duplicate reporting, monitored
 launchers, and remote helper installations. Do not reintroduce those approaches as fallback
@@ -142,9 +141,9 @@ behavior.
 Use TypeScript with Effect for the backend and Bun for package management/runtime. The user accepted
 this stack and the design policies below; implementation validation remains outstanding.
 
-One utility runs on the MacBook, where the Sidepulse device is consumed. It acts as a read-only T3
-client with one persistent status subscription per environment, including the local server. No
-additional monitoring software is installed on the minis.
+One controller runs on the host connected to the Sidepulse device. It acts as a read-only T3 client
+with one persistent status subscription per environment, including the local server. No additional
+monitoring software is installed on remote hosts.
 
 Use `orchestration.subscribeShell` for environment thread summaries. Begin with a snapshot, apply
 streamed updates/removals, and reconnect using supported sequence/capability semantics. Avoid
