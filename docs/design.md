@@ -1,59 +1,159 @@
 # Design
 
-Accepted decisions define behavior; dated proposals and historical MVP sections retain their original context. Later accepted updates supersede earlier restrictions and validation queues. See [handoff](handoff.md) for current implementation status and [README](../README.md) for setup and known limits.
+Accepted decisions define behavior; dated proposals and historical MVP sections retain their
+original context. Later accepted updates supersede earlier restrictions and validation queues. See
+[handoff](handoff.md) for current implementation status and [README](../README.md) for setup and
+known limits.
 
-See the [ADR registry](adr/README.md) for decision rationale, and superseded choices. This document retains the detailed behavior and historical MVP context.
+See the [ADR registry](adr/README.md) for decision rationale, and superseded choices. This document
+retains the detailed behavior and historical MVP context.
 
 ## Locality animation — accepted 2026-11-15
 
-The user authorized implementing the first extension. Each configured environment accepts `local: true` for work executed on this Mac. Omitted `local` or `local: false` means remote, including in the legacy single-environment format. Validate an explicitly supplied value as a boolean. Do not infer locality from environment ID, origin, or temporary-credential mode. Existing local configurations need the explicit flag before restart to retain rolling output.
+The user authorized implementing the first extension. Each configured environment accepts
+`local: true` for work executed on this Mac. Omitted `local` or `local: false` means remote,
+including in the legacy single-environment format. Validate an explicitly supplied value as a
+boolean. Do not infer locality from environment ID, origin, or temporary-credential mode. Existing
+local configurations need the explicit flag before restart to retain rolling output.
 
-Use the existing busy-state definition, including waiting runs and background work. Any busy remote environment selects the cyan KITT-style bouncing `cyan-scanner`; otherwise busy local work selects `cyan-roll`. Idle remote environments have no effect on this choice. Unknown, pending input, errors, and completion retain their existing priority. After completion playback, recompute the working animation from current activity. Locality does not affect power intent, retry timing, authentication, or the stream protocol.
+Use the existing busy-state definition, including waiting runs and background work. Any busy remote
+environment selects the cyan KITT-style bouncing `cyan-scanner`; otherwise busy local work selects
+`cyan-roll`. Idle remote environments have no effect on this choice. Unknown, pending input, errors,
+and completion retain their existing priority. After completion playback, recompute the working
+animation from current activity. Locality does not affect power intent, retry timing,
+authentication, or the stream protocol.
 
-Bundle two/eight-LED scanner programs using the established indexed pulse and repeat syntax. The eight-LED variant sweeps 0 through 7, then 6 back through 1 before repeating; the two-LED variant alternates its endpoints. The device owns playback, and existing preset deduplication prevents repeated host writes. Custom animation directories must supply the matching scanner asset. Physical timing remains to be checked.
+Bundle two/eight-LED scanner programs using the established indexed pulse and repeat syntax. The
+eight-LED variant sweeps 0 through 7, then 6 back through 1 before repeating; the two-LED variant
+alternates its endpoints. The device owns playback, and existing preset deduplication prevents
+repeated host writes. Custom animation directories must supply the matching scanner asset. Physical
+timing remains to be checked.
 
 ## Other extension exploration — 2026-11-15 (proposed, not accepted)
 
-The user requested feasibility research into locality animations, Crank input, focus-sensitive reconnects, and provider accents. Locality is now accepted above; Crank and provider-color extensions remain proposals.
+The user requested feasibility research into locality animations, Crank input, focus-sensitive
+reconnects, and provider accents. Locality is now accepted above; Crank and provider-color
+extensions remain proposals.
 
-- Keep one LED writer. Crank could publish semantic state such as `t3Focused: true/false` through a private local control interface, rather than writing the device or issuing unconditional animation commands. The controller would retain current inputs and recompute output after interruptions. Fully confirmed idle plus focus could show dim white, returning off on defocus; higher-priority T3 states would temporarily replace white. Whether white returns automatically after completion or requires a new focus event remains a product choice; automatic return is the proposed default. Focus would not establish task activity or request sleep prevention.
-- Crank's installed event-based app focus/defocus triggers can provide these inputs without a polling script. A Unix socket plus a small CLI client is one option; loopback HTTP with a private credential is another. Crank restart, controller restart while T3 is already focused, missed defocus, lock, and sleep need an explicit reconciliation/expiry policy before implementation. Persisting an old focus boolean alone is insufficient. Arbitrary animation overrides, if later needed, should have an owner, priority, and expiry.
-- The original focus-dependent retry proposal is superseded by the accepted ten-second ceiling for all environments, regardless of focus. Focus-triggered retry acceleration is not implemented or needed for that ceiling. Any future focus integration must preserve healthy sockets, heartbeat behavior, terminal authentication/protocol failures, replay suppression, and the thirty-second uncertain-power allowance.
-- Provider identity and optional accents exist in source matching the recorded T3 nightly. Decode only environment-scoped provider IDs and validated colors from the existing shell/config subscriptions. Keep cyan as fallback. The current decoder drops these fields and the connection handler ignores later server-config events; both would need extending. Live read-only availability and config-update shapes still need checking against each installed server. A static user-supplied color map is a fallback if published accents are unavailable. Multiple concurrent providers need a deliberate policy: proposed initial behavior is their shared color when unambiguous, otherwise cyan. Preserve amber/error/purple status meanings initially; recoloring the cyan part of completion is a separate choice.
+- Keep one LED writer. Crank could publish semantic state such as `t3Focused: true/false` through a
+  private local control interface, rather than writing the device or issuing unconditional animation
+  commands. The controller would retain current inputs and recompute output after interruptions.
+  Fully confirmed idle plus focus could show dim white, returning off on defocus; higher-priority T3
+  states would temporarily replace white. Whether white returns automatically after completion or
+  requires a new focus event remains a product choice; automatic return is the proposed default.
+  Focus would not establish task activity or request sleep prevention.
+- Crank's installed event-based app focus/defocus triggers can provide these inputs without a
+  polling script. A Unix socket plus a small CLI client is one option; loopback HTTP with a private
+  credential is another. Crank restart, controller restart while T3 is already focused, missed
+  defocus, lock, and sleep need an explicit reconciliation/expiry policy before implementation.
+  Persisting an old focus boolean alone is insufficient. Arbitrary animation overrides, if later
+  needed, should have an owner, priority, and expiry.
+- The original focus-dependent retry proposal is superseded by the accepted ten-second ceiling for
+  all environments, regardless of focus. Focus-triggered retry acceleration is not implemented or
+  needed for that ceiling. Any future focus integration must preserve healthy sockets, heartbeat
+  behavior, terminal authentication/protocol failures, replay suppression, and the thirty-second
+  uncertain-power allowance.
+- Provider identity and optional accents exist in source matching the recorded T3 nightly. Decode
+  only environment-scoped provider IDs and validated colors from the existing shell/config
+  subscriptions. Keep cyan as fallback. The current decoder drops these fields and the connection
+  handler ignores later server-config events; both would need extending. Live read-only availability
+  and config-update shapes still need checking against each installed server. A static user-supplied
+  color map is a fallback if published accents are unavailable. Multiple concurrent providers need a
+  deliberate policy: proposed initial behavior is their shared color when unambiguous, otherwise
+  cyan. Preserve amber/error/purple status meanings initially; recoloring the cyan part of
+  completion is a separate choice.
 
-If provider colors are added, generated programs would need output deduplication based on motion and color, not only today's fixed preset name.
+If provider colors are added, generated programs would need output deduplication based on motion and
+color, not only today's fixed preset name.
 
 ## Agreed scope
 
-T3 Code is the user's primary interface on a MacBook and headless Mac minis. Sidepulse will be dedicated to work recorded by T3. Direct Codex, Claude, Pi, OpenCode, or other harness sessions over SSH do not need to report.
+T3 Code is the user's primary interface on a MacBook and headless Mac minis. Sidepulse will be
+dedicated to work recorded by T3. Direct Codex, Claude, Pi, OpenCode, or other harness sessions over
+SSH do not need to report.
 
-The user chose this boundary to avoid maintaining per-harness hooks, duplicate reporting, monitored launchers, and remote helper installations. Do not reintroduce those approaches as fallback behavior.
+The user chose this boundary to avoid maintaining per-harness hooks, duplicate reporting, monitored
+launchers, and remote helper installations. Do not reintroduce those approaches as fallback
+behavior.
 
 ## Agreed architecture
 
-Use TypeScript with Effect for the backend and Bun for package management/runtime. The user accepted this stack and the design policies below; implementation validation remains outstanding.
+Use TypeScript with Effect for the backend and Bun for package management/runtime. The user accepted
+this stack and the design policies below; implementation validation remains outstanding.
 
-One utility runs on the MacBook, where the Sidepulse device is consumed. It acts as a read-only T3 client with one persistent status subscription per environment, including the local server. No additional monitoring software is installed on the minis.
+One utility runs on the MacBook, where the Sidepulse device is consumed. It acts as a read-only T3
+client with one persistent status subscription per environment, including the local server. No
+additional monitoring software is installed on the minis.
 
-Use `orchestration.subscribeShell` for environment thread summaries. Begin with a snapshot, apply streamed updates/removals, and reconnect using supported sequence/capability semantics. Avoid detailed conversation subscriptions and repeated job-status requests. Connection keepalives and bounded reconnect backoff are compatible with this approach.
+Use `orchestration.subscribeShell` for environment thread summaries. Begin with a snapshot, apply
+streamed updates/removals, and reconnect using supported sequence/capability semantics. Avoid
+detailed conversation subscriptions and repeated job-status requests. Connection keepalives and
+bounded reconnect backoff are compatible with this approach.
 
-Configure the small set of environments explicitly for the first version. Automatic T3 account/environment discovery is deferred. Authenticate as a dedicated client rather than extracting desktop app credentials. The exact pairing, expiry, and renewal behavior must be validated against installed versions.
+Configure the small set of environments explicitly for the first version. Automatic T3
+account/environment discovery is deferred. Authenticate as a dedicated client rather than extracting
+desktop app credentials. The exact pairing, expiry, and renewal behavior must be validated against
+installed versions.
 
 ## Multiple environments — accepted 2026-11-15
 
-Use an explicit `environments` array of unique IDs, origins, and dedicated read-only credentials. Keep output settings and duration global. Preserve the original single-server configuration as shorthand; connection flags/environment variables may override only a single configured environment. Reject ambiguous multi-environment overrides, duplicate IDs/origins, and insecure token-bearing configuration files. Credentials remain user-managed and changes require restarting.
+Use an explicit `environments` array of unique IDs, origins, and dedicated read-only credentials.
+Keep output settings and duration global. Preserve the original single-server configuration as
+shorthand; connection flags/environment variables may override only a single configured environment.
+Reject ambiguous multi-environment overrides, duplicate IDs/origins, and insecure token-bearing
+configuration files. Credentials remain user-managed and changes require restarting.
 
-Each environment owns its thread cache, sequence cursor, replay suppression, synchronization health, and reconnect backoff. A terminal authentication or protocol failure marks only that environment unavailable until restart; other subscriptions and shared outputs continue. Transient failures retry independently. The launcher owns temporary local credentials and transfers resolved credentials to the worker over private IPC. At most one temporary local session is supported because issuance uses the local CLI data directory.
+Each environment owns its thread cache, sequence cursor, replay suppression, synchronization health,
+and reconnect backoff. A terminal authentication or protocol failure marks only that environment
+unavailable until restart; other subscriptions and shared outputs continue. Transient failures retry
+independently. The launcher owns temporary local credentials and transfers resolved credentials to
+the worker over private IPC. At most one temporary local session is supported because issuance uses
+the local CLI data directory.
 
-Accepted reconnect/recovery update, 2026-11-15: reconnect delay ceilings double from one second to ten seconds. Each delay is randomly selected between half the ceiling and the ceiling, so prolonged outages retry every 5–10 seconds. This ceiling applies to all environments and lets the utility discover a desktop app opened after startup without a separate app monitor. This supersedes the earlier five-minute ceiling and the proposed focus-dependent retry acceleration. Reset backoff only after thirty seconds of synchronized connectivity, or when a recovery signal wakes a pending retry. Slow unsuccessful setup does not reset it. Authentication/protocol rejection remains terminal until restart.
+Accepted reconnect/recovery update, 2026-11-15: reconnect delay ceilings double from one second to
+ten seconds. Each delay is randomly selected between half the ceiling and the ceiling, so prolonged
+outages retry every 5–10 seconds. This ceiling applies to all environments and lets the utility
+discover a desktop app opened after startup without a separate app monitor. This supersedes the
+earlier five-minute ceiling and the proposed focus-dependent retry acceleration. Reset backoff only
+after thirty seconds of synchronized connectivity, or when a recovery signal wakes a pending retry.
+Slow unsuccessful setup does not reset it. Authentication/protocol rejection remains terminal until
+restart.
 
-One shared five-second check samples local interface/address metadata and elapsed wall time without subprocesses or network requests. Changed metadata or an execution gap longer than fifteen seconds wakes pending retries immediately. A synchronized socket receives a Ping probe; any decoded incoming frame confirms liveness, while fifteen seconds without one reconnects through the normal retry path. Interrupted synchronization restarts through that path. Recovery does not extend the thirty-second uncertain-power allowance. This lightweight mechanism detects interface/address changes and likely resume, not every route/DNS change or a native macOS wake notification; a long event-loop stall or wall-clock jump can also trigger a harmless probe. Heartbeats remain five seconds with a forty-five-second silence timeout outside a recovery probe. All monitor, probe, socket, and retry subscriptions are scoped to controller lifetime.
+One shared five-second check samples local interface/address metadata and elapsed wall time without
+subprocesses or network requests. Changed metadata or an execution gap longer than fifteen seconds
+wakes pending retries immediately. A synchronized socket receives a Ping probe; any decoded incoming
+frame confirms liveness, while fifteen seconds without one reconnects through the normal retry path.
+Interrupted synchronization restarts through that path. Recovery does not extend the thirty-second
+uncertain-power allowance. This lightweight mechanism detects interface/address changes and likely
+resume, not every route/DNS change or a native macOS wake notification; a long event-loop stall or
+wall-clock jump can also trigger a harmless probe. Heartbeats remain five seconds with a
+forty-five-second silence timeout outside a recovery probe. All monitor, probe, socket, and retry
+subscriptions are scoped to controller lifetime.
 
-Own completion timing once across all caches. Combine nearby completions without an unbounded queue, suppress history during synchronization, and suppress delegated/internal child completion notifications while retaining their activity for power. Pending input, errors, and completion are evaluated globally. Any unavailable or unrecognized state takes display priority as unknown and cancels completion playback; recovery restores current state without replaying missed flashes.
+Own completion timing once across all caches. Combine nearby completions without an unbounded queue,
+suppress history during synchronization, and suppress delegated/internal child completion
+notifications while retaining their activity for power. Pending input, errors, and completion are
+evaluated globally. Any unavailable or unrecognized state takes display priority as unknown and
+cancels completion playback; recovery restores current state without replaying missed flashes.
 
-Trust synchronized activity without a maximum run duration. An unchanged running task on a healthy stream remains authoritative for hours. Connection, synchronization, and heartbeat failures establish uncertainty; lack of a task transition does not. Retain each uncertain environment's last confirmed working request for thirty seconds from uncertainty, without resetting the deadline on retries. After that, stop using its cached activity to request wakefulness. Any other synchronized environment confirming active work still retains the aggregate working report, regardless of the unknown display. Send idle only when every configured environment is synchronized with recognized idle state. Otherwise clear our scope when no working contribution remains, without asserting idle or completion. Recovery republishes confirmed state. Keep the ten-second report refresh and existing shutdown cleanup.
+Trust synchronized activity without a maximum run duration. An unchanged running task on a healthy
+stream remains authoritative for hours. Connection, synchronization, and heartbeat failures
+establish uncertainty; lack of a task transition does not. Retain each uncertain environment's last
+confirmed working request for thirty seconds from uncertainty, without resetting the deadline on
+retries. After that, stop using its cached activity to request wakefulness. Any other synchronized
+environment confirming active work still retains the aggregate working report, regardless of the
+unknown display. Send idle only when every configured environment is synchronized with recognized
+idle state. Otherwise clear our scope when no working contribution remains, without asserting idle
+or completion. Recovery republishes confirmed state. Keep the ten-second report refresh and existing
+shutdown cleanup.
 
-This extends the single-environment implementation described in the historical MVP sections below. Basic live remote activity and simultaneous local/remote completion have been checked; see the handoff for evidence. Mixed versions, live outage/recovery, and cross-environment delegation fields still require validation. The user keeps Labs Linked environments disabled, so cross-environment delegation is deferred; remote checks are started manually. Explicit origin checks cannot detect different aliases for the same server; each server must be configured once. No automatic discovery, remote helper, hot reload, or maximum duration for healthy remote work is included.
+This extends the single-environment implementation described in the historical MVP sections below.
+Basic live remote activity and simultaneous local/remote completion have been checked; see the
+handoff for evidence. Mixed versions, live outage/recovery, and cross-environment delegation fields
+still require validation. The user keeps Labs Linked environments disabled, so cross-environment
+delegation is deferred; remote checks are started manually. Explicit origin checks cannot detect
+different aliases for the same server; each server must be configured once. No automatic discovery,
+remote helper, hot reload, or maximum duration for healthy remote work is included.
 
 ## Minimal state
 
@@ -61,95 +161,198 @@ Keep a cache of T3's published status, not a separate reconstruction of provider
 
 - Current thread summaries keyed by environment identity and thread identity.
 - Connection/synchronization health for each environment.
-- Run or completion identities sufficient to avoid duplicate notifications during a live connection or replay.
+- Run or completion identities sufficient to avoid duplicate notifications during a live connection
+  or replay.
 - The current animation deadline.
 
-T3 remains authoritative about active work, pending requests, and background work. Evaluate whether shell summaries contain enough run and parent/child information before choosing an exact normalization model. A thread's existence or an agent process remaining open does not itself mean work is active.
+T3 remains authoritative about active work, pending requests, and background work. Evaluate whether
+shell summaries contain enough run and parent/child information before choosing an exact
+normalization model. A thread's existence or an agent process remaining open does not itself mean
+work is active.
 
-Recompute the display from the latest cache after a transient animation expires. Never restore a stale saved display state.
+Recompute the display from the latest cache after a transient animation expires. Never restore a
+stale saved display state.
 
-The output loop waits 250 ms between passes to reduce repeated state checks. Output changes and expired deadlines are handled on the next pass, in addition to command execution time. The user accepted this responsiveness tradeoff on 2026-11-15. Heartbeat and power-report refresh intervals remain unchanged; reconnect recovery follows the policy above.
+The output loop waits 250 ms between passes to reduce repeated state checks. Output changes and
+expired deadlines are handled on the next pass, in addition to command execution time. The user
+accepted this responsiveness tradeoff on 2026-11-15. Heartbeat and power-report refresh intervals
+remain unchanged; reconnect recovery follows the policy above.
 
 ## Display requirements
 
-The user's original sequence is below. The accepted locality extension substitutes `cyan-scanner` for working output whenever remote work remains:
+The user's original sequence is below. The accepted locality extension substitutes `cyan-scanner`
+for working output whenever remote work remains:
 
 1. A and B are active: loop the stock `cyan-roll` animation.
 2. A completes: play the custom `lid-open` once, then resume `cyan-roll` while B continues.
 3. B completes: play `lid-open` once, which ends off, then remain off if no work remains.
 
-Use the supplied `sidepulse-current-profile.json` for other animation choices: waiting for input uses `amber-pulse`, errors use `ember-idle`, and unknown state uses `purple-idle`. The profile names `lid-open`/`lid-closed` for physical lid events; implementing those events is separate from playing `lid-open` on task completion. Custom display mode disables Sidepulse's automatic physical-lid animations for this device, so their replacement remains a later integration decision. The user's explicit idle-off requirement supersedes the export's `idle_ready: lid-open`; use `immediate-off` for idle.
+Use the supplied `sidepulse-current-profile.json` for other animation choices: waiting for input
+uses `amber-pulse`, errors use `ember-idle`, and unknown state uses `purple-idle`. The profile names
+`lid-open`/`lid-closed` for physical lid events; implementing those events is separate from playing
+`lid-open` on task completion. Custom display mode disables Sidepulse's automatic physical-lid
+animations for this device, so their replacement remains a later integration decision. The user's
+explicit idle-off requirement supersedes the export's `idle_ready: lid-open`; use `immediate-off`
+for idle.
 
-The completion program now fills outward with cyan, then outward with purple (`#7700FF`), holds purple for three seconds, and fades off over 900 ms. The eight-LED program nominally takes 5,030 ms; the two-LED adaptation takes 4,350 ms. The controller reserves that playback window after write acknowledgement before returning to ongoing work. These are source-derived timings, not measured hardware timings. The user selected this sequence through direct previews on the eight-LED Pro. Other programs retain their stock variants.
+The completion program now fills outward with cyan, then outward with purple (`#7700FF`), holds
+purple for three seconds, and fades off over 900 ms. The eight-LED program nominally takes 5,030 ms;
+the two-LED adaptation takes 4,350 ms. The controller reserves that playback window after write
+acknowledgement before returning to ongoing work. These are source-derived timings, not measured
+hardware timings. The user selected this sequence through direct previews on the eight-LED Pro.
+Other programs retain their stock variants.
 
-The user approved these policies, with the animation-duration choice above superseding the earlier separate-hold proposal:
+The user approved these policies, with the animation-duration choice above superseding the earlier
+separate-hold proposal:
 
 - Pending user input or approval takes priority over completion flashes.
 - New work interrupts the final completion hold.
 - Combine nearby completion events into a bounded notification rather than an unbounded queue.
 - Treat cancellations and interruptions separately from successful completion.
-- Treat background child work as ongoing work. Prefer user-visible run completion over notifications for every internal subagent/tool event.
-- Use a distinct indication for unconfirmed status after a connection loss; do not infer completion or global idle from silence.
+- Treat background child work as ongoing work. Prefer user-visible run completion over notifications
+  for every internal subagent/tool event.
+- Use a distinct indication for unconfirmed status after a connection loss; do not infer completion
+  or global idle from silence.
 
 ## Recovery
 
-Approved first-version simplification: restore current state after startup/reconnect and suppress historical completion flashes during synchronization. Missing transient completion notifications while the MacBook sleeps is acceptable for this version.
+Approved first-version simplification: restore current state after startup/reconnect and suppress
+historical completion flashes during synchronization. Missing transient completion notifications
+while the MacBook sleeps is acceptable for this version.
 
-Do not build a durable notification queue unless later requirements justify it. Store connection credentials securely outside tracked files. Decide whether sequence/completion cursors need persistence after inspecting actual stream semantics.
+Do not build a durable notification queue unless later requirements justify it. Store connection
+credentials securely outside tracked files. Decide whether sequence/completion cursors need
+persistence after inspecting actual stream semantics.
 
-If T3 malfunctions, this utility cannot independently discover what its harnesses are doing. Direct SSH work remains intentionally invisible.
+If T3 malfunctions, this utility cannot independently discover what its harnesses are doing. Direct
+SSH work remains intentionally invisible.
 
 ## Sidepulse integration
 
-Reuse Sidepulse's device discovery and LED transport where practical. Our utility owns global aggregation and transient completion timing. Sidepulse's normal priority aggregation can hide one task's completion while another remains working.
+Reuse Sidepulse's device discovery and LED transport where practical. Our utility owns global
+aggregation and transient completion timing. Sidepulse's normal priority aggregation can hide one
+task's completion while another remains working.
 
-The agreed boundary is direct animation output through `sidepulse write` using Sidepulse's existing transport. Our utility is the sole animation controller. Configure the dedicated device in custom display mode at rollout so the service does not write automatic status or lid animations. Retain the service for sleep prevention; replacing its power-management implementation is not part of the MVP.
+The agreed boundary is direct animation output through `sidepulse write` using Sidepulse's existing
+transport. Our utility is the sole animation controller. Configure the dedicated device in custom
+display mode at rollout so the service does not write automatic status or lid animations. Retain the
+service for sleep prevention; replacing its power-management implementation is not part of the MVP.
 
-Retain T3 thread/run state only in our utility. Derive two outputs from the same combined state: the desired animation and whether to request sleep prevention. Do not copy thread identities, titles, messages, or individual task reports into Sidepulse.
+Retain T3 thread/run state only in our utility. Derive two outputs from the same combined state: the
+desired animation and whether to request sleep prevention. Do not copy thread identities, titles,
+messages, or individual task reports into Sidepulse.
 
-Our utility schedules `cyan-roll → lid-open → cyan-roll` for partial completion, and `cyan-roll → lid-open → off` for final completion. When a timer expires, recompute from the latest T3 cache. Direct output supports the chosen unknown-state program without needing an `unknown` report state. Never infer idle or successful completion from a disconnected stream.
+Our utility schedules `cyan-roll → lid-open → cyan-roll` for partial completion, and
+`cyan-roll → lid-open → off` for final completion. When a timer expires, recompute from the latest
+T3 cache. Direct output supports the chosen unknown-state program without needing an `unknown`
+report state. Never infer idle or successful completion from a disconnected stream.
 
 ### Sleep prevention
 
-The user requires our combined T3 state to steer sleep prevention as well as the display. Any running work in any monitored environment, local or remote, requests that the MacBook remain awake, including with its lid closed. A local-only power policy is deferred until there is practical experience with the combined policy.
+The user requires our combined T3 state to steer sleep prevention as well as the display. Any
+running work in any monitored environment, local or remote, requests that the MacBook remain awake,
+including with its lid closed. A local-only power policy is deferred until there is practical
+experience with the combined policy.
 
-Use one stable, minimal Sidepulse report scope solely as an activity signal, with Sidepulse's sleep policy set to `agents` at rollout. Report `working` while T3 work remains active and `idle` when synchronized state confirms none remains. A completion animation must not change that signal while other work continues. Attention/error/unknown animations do not by themselves establish whether work remains active; derive power intent from the underlying T3 state, not LED brightness or animation name.
+Use one stable, minimal Sidepulse report scope solely as an activity signal, with Sidepulse's sleep
+policy set to `agents` at rollout. Report `working` while T3 work remains active and `idle` when
+synchronized state confirms none remains. A completion animation must not change that signal while
+other work continues. Attention/error/unknown animations do not by themselves establish whether work
+remains active; derive power intent from the underlying T3 state, not LED brightness or animation
+name.
 
-Sidepulse still enforces its power safeguards and platform/helper constraints. Its installed implementation may retain a 300-second grace period after a prior attention/completed state; our working/idle signal avoids intentionally invoking completion grace. Apply the thirty-second uncertainty allowance separately to each environment, as specified above. Confirmed active work elsewhere continues to hold power; clear our scope only when no environment contributes working and global idle cannot be confirmed. This releases our sleep-prevention claim without asserting idle or completion; the display remains unknown. Recovery republishes synchronized state. Live reports refresh every ten seconds so a daemon restart does not require a new T3 transition. Extended closed-lid behavior and live outage handling still need practical validation before unattended use.
+Sidepulse still enforces its power safeguards and platform/helper constraints. Its installed
+implementation may retain a 300-second grace period after a prior attention/completed state; our
+working/idle signal avoids intentionally invoking completion grace. Apply the thirty-second
+uncertainty allowance separately to each environment, as specified above. Confirmed active work
+elsewhere continues to hold power; clear our scope only when no environment contributes working and
+global idle cannot be confirmed. This releases our sleep-prevention claim without asserting idle or
+completion; the display remains unknown. Recovery republishes synchronized state. Live reports
+refresh every ten seconds so a daemon restart does not require a new T3 transition. Extended
+closed-lid behavior and live outage handling still need practical validation before unattended use.
 
-On clean shutdown clear our activity scope; on restart republish synchronized state. A crashed publisher can leave stale `working` because Sidepulse has no general report lease. Resolve this before unattended use. This architecture keeps power intent independent of transient animations while leaving our T3 state authoritative for both outputs.
+On clean shutdown clear our activity scope; on restart republish synchronized state. A crashed
+publisher can leave stale `working` because Sidepulse has no general report lease. Resolve this
+before unattended use. This architecture keeps power intent independent of transient animations
+while leaving our T3 state authoritative for both outputs.
 
-The user authorized migration: Sidepulse's Codex, Claude, Grok, Cursor, and Junie hooks have been removed, preserving unrelated hooks. Five obsolete local Codex reports were cleared/suppressed; no remote publishers were observed or changed. Determine whether Sidepulse upgrades can reinstall its hooks before relying on unattended operation. No service installation or replacement was needed.
+The user authorized migration: Sidepulse's Codex, Claude, Grok, Cursor, and Junie hooks have been
+removed, preserving unrelated hooks. Five obsolete local Codex reports were cleared/suppressed; no
+remote publishers were observed or changed. Determine whether Sidepulse upgrades can reinstall its
+hooks before relying on unattended operation. No service installation or replacement was needed.
 
-Disabling hooks prevents new reports but does not remove existing daemon entries. Before hardware validation, inspect remaining entries and clear only confirmed obsolete scopes. Keep the Sidepulse service running. Normal Codex hooks may continue updating the device during this project's inspection work; that is not a report sent by the proposed utility.
+Disabling hooks prevents new reports but does not remove existing daemon entries. Before hardware
+validation, inspect remaining entries and clear only confirmed obsolete scopes. Keep the Sidepulse
+service running. Normal Codex hooks may continue updating the device during this project's
+inspection work; that is not a report sent by the proposed utility.
 
 ## Validation gates before live output
 
-1. Confirm authenticated shell subscriptions on the local installed T3 and one mini, including snapshots, live status, pending input, background work, and reconnect behavior.
-2. Confirm the stream's actual identity and completion fields, including delegated work across environments, to avoid duplicated completion notifications.
-3. Establish one supported Sidepulse output owner and verify the desired transient completion behavior.
-4. Runtime selected: TypeScript, Effect, and Bun. Remaining interface/device checks proceed during development before enabling unattended output.
+1. Confirm authenticated shell subscriptions on the local installed T3 and one mini, including
+   snapshots, live status, pending input, background work, and reconnect behavior.
+2. Confirm the stream's actual identity and completion fields, including delegated work across
+   environments, to avoid duplicated completion notifications.
+3. Establish one supported Sidepulse output owner and verify the desired transient completion
+   behavior.
+4. Runtime selected: TypeScript, Effect, and Bun. Remaining interface/device checks proceed during
+   development before enabling unattended output.
 
 ## Later behavioral validation
 
-Once runtime work is authorized, exercise concurrent runs, sequential turns in one thread, completion during other work, pending input, delegated/background work, duplicate replay, cancellation, connection loss, laptop sleep, server restart, and mixed installed T3 versions. New test files require separate user approval; these scenarios do not authorize creating them.
+Once runtime work is authorized, exercise concurrent runs, sequential turns in one thread,
+completion during other work, pending input, delegated/background work, duplicate replay,
+cancellation, connection loss, laptop sleep, server restart, and mixed installed T3 versions. New
+test files require separate user approval; these scenarios do not authorize creating them.
 
 ## Console MVP boundary
 
-The user has authorized implementation. The first slice handles one explicitly configured environment and prints output plans only. It treats a waiting run or pending background work as active for power, keeps the last confirmed power intent on disconnect, and emits no power report before initial synchronization. This outage behavior is intentionally limited to console validation; a bounded failure policy is still required before unattended output. Eight-LED animation timing is a configurable preview default, not a discovered device property. The supplied profile informs the fixed MVP presets; importing arbitrary profiles and physical lid events is not implemented.
+The user has authorized implementation. The first slice handles one explicitly configured
+environment and prints output plans only. It treats a waiting run or pending background work as
+active for power, keeps the last confirmed power intent on disconnect, and emits no power report
+before initial synchronization. This outage behavior is intentionally limited to console validation;
+a bounded failure policy is still required before unattended output. Eight-LED animation timing is a
+configurable preview default, not a discovered device property. The supplied profile informs the
+fixed MVP presets; importing arbitrary profiles and physical lid events is not implemented.
 
-The user subsequently enabled Manual mode and authorized bounded animation-only checks, deferring harness-hook changes and sleep prevention to the next turn. The CLI now has an explicit `--live-animations` mode requiring a connected device selector, stock asset directory, matching LED count, and a duration no longer than 300 seconds. Only LEDs are written; power reports remain console plans. The connected device was identified as SidePulse Pro (eight LEDs). Writes are serialized, duplicate programs are skipped, and the completion deadline is extended after transport acknowledgement to allow full playback. This remains supervised validation rather than unattended output.
+The user subsequently enabled Manual mode and authorized bounded animation-only checks, deferring
+harness-hook changes and sleep prevention to the next turn. The CLI now has an explicit
+`--live-animations` mode requiring a connected device selector, stock asset directory, matching LED
+count, and a duration no longer than 300 seconds. Only LEDs are written; power reports remain
+console plans. The connected device was identified as SidePulse Pro (eight LEDs). Writes are
+serialized, duplicate programs are skipped, and the completion deadline is extended after transport
+acknowledgement to allow full playback. This remains supervised validation rather than unattended
+output.
 
 ## Local launcher reliability — accepted 2026-11-15
 
-This supersedes earlier bounded-only CLI restrictions. Credential renewal belongs to the user. Save URL/token in private JSONC outside the repository; require file permissions excluding group/other access when a token is present. Flags override environment variables, which override saved settings. Reload by restarting. Default to the known eight-LED SidePulse mount and bundle selected stock programs, with explicit overrides supported.
+This supersedes earlier bounded-only CLI restrictions. Credential renewal belongs to the user. Save
+URL/token in private JSONC outside the repository; require file permissions excluding group/other
+access when a token is present. Flags override environment variables, which override saved settings.
+Reload by restarting. Default to the known eight-LED SidePulse mount and bundle selected stock
+programs, with explicit overrides supported.
 
-User-managed credentials allow continuous foreground operation. Temporary local credentials still require a bounded run. Keep console-only as the default unless live outputs are explicitly enabled in configuration or flags.
+User-managed credentials allow continuous foreground operation. Temporary local credentials still
+require a bounded run. Keep console-only as the default unless live outputs are explicitly enabled
+in configuration or flags.
 
-A local supervising launcher and worker form one controller, not another T3 monitoring service. The launcher owns the single-instance lock and temporary credentials. It reconciles enabled outputs before authentication, supervises worker exit, and repeats cleanup after failure. The worker handles signals and IPC disconnect. Stale locks are recovered only when recorded launcher/worker PIDs are dead; ambiguous locks fail closed. No automatic crash restart or service installation is included.
+A local supervising launcher and worker form one controller, not another T3 monitoring service. The
+launcher owns the single-instance lock and temporary credentials. It reconciles enabled outputs
+before authentication, supervises worker exit, and repeats cleanup after failure. The worker handles
+signals and IPC disconnect. Stale locks are recovered only when recorded launcher/worker PIDs are
+dead; ambiguous locks fail closed. No automatic crash restart or service installation is included.
 
-Sidepulse has no report lease. Process separation improves single-process failure cleanup but cannot guarantee cleanup after simultaneous process loss, device loss, or machine failure. The next launch clears enabled outputs before synchronization. Do not claim unattended validation. Closed-lid/concurrent-work validation and remote integration are deferred at the user's request.
+Sidepulse has no report lease. Process separation improves single-process failure cleanup but cannot
+guarantee cleanup after simultaneous process loss, device loss, or machine failure. The next launch
+clears enabled outputs before synchronization. Do not claim unattended validation.
+Closed-lid/concurrent-work validation and remote integration are deferred at the user's request.
 
 ## Startup Ball Bounce — accepted 2026-11-15
 
-With live animations enabled, the worker plays Ball Bounce once before subscribing to activity. The eight-LED program uses the user's supplied purple/orange sequence, replacing the final repeat with off. Its nominal window is 4,720 ms after write acknowledgement, including the supplied two-second hold and a 900 ms ease-out fade to black. The two-LED adaptation alternates the colors across the pair with the same timing. Normal monitoring begins after an explicit off write. Existing launcher cleanup clears stale LED and power output before authentication. Shutdown can interrupt playback and uses existing off cleanup. Console-only operation sends no animation. Reconnects do not replay startup. This replaces the rainbow startup.
+With live animations enabled, the worker plays Ball Bounce once before subscribing to activity. The
+eight-LED program uses the user's supplied purple/orange sequence, replacing the final repeat with
+off. Its nominal window is 4,720 ms after write acknowledgement, including the supplied two-second
+hold and a 900 ms ease-out fade to black. The two-LED adaptation alternates the colors across the
+pair with the same timing. Normal monitoring begins after an explicit off write. Existing launcher
+cleanup clears stale LED and power output before authentication. Shutdown can interrupt playback and
+uses existing off cleanup. Console-only operation sends no animation. Reconnects do not replay
+startup. This replaces the rainbow startup.

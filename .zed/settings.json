@@ -1,0 +1,15 @@
+{
+  "languages": {
+    "Markdown": {
+      "preferred_line_length": 100,
+      "soft_wrap": "preferred_line_length",
+      "format_on_save": "on",
+      "formatter": {
+        "external": {
+          "command": "./node_modules/.bin/prettier",
+          "arguments": ["--stdin-filepath", "{buffer_path}"]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+#!/usr/bin/env bun
+import { spawnSync } from "node:child_process";
+
+const git = (...args) => {
+  const result = spawnSync("git", args, { encoding: "utf8" });
+  if (result.status !== 0) {
+    process.stderr.write(result.stderr);
+    process.exit(1);
+  }
+  return result.stdout;
+};
+
+const files = git("diff", "--cached", "--name-only", "--diff-filter=ACM", "-z")
+  .split("\0")
+  .filter((file) => file.endsWith(".md"));
+
+for (const file of files) {
+  const result = spawnSync(
+    "./node_modules/.bin/prettier",
+    ["--check", "--stdin-filepath", file],
+    { input: git("show", `:${file}`), encoding: "utf8" },
+  );
+  if (result.status !== 0) {
+    console.error(`Markdown formatting failed: ${file}`);
+    process.stderr.write(result.stderr || result.error?.message || result.stdout);
+    console.error("Run bun run format:markdown, then stage the changes again.");
+    process.exit(1);
+  }
+}
