@@ -78,8 +78,8 @@ export class AnimationOutput {
           animation === "startup-ball-bounce")
       )
         return false;
-      // Avoid creating a replacement folder if a mounted drive disappeared.
-      if (!self.device.startsWith("usb:"))
+      // Sidepulse resolves logical USB selectors. Check only mounted drives here.
+      if (!/^\/dev\/sidepulse-usb\/Dot-\d{3}-\d{3}$/.test(self.device))
         yield* Effect.tryPromise({
           try: async () => {
             if (!(await stat(self.device)).isDirectory())

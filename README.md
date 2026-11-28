@@ -132,6 +132,10 @@ activity. Follow Sidepulse's setup guidance to remove competing hooks where need
 does not change hooks or system settings. Manual display mode also disables Sidepulse's automatic
 physical-lid animations for the device.
 
+If your Sidepulse version offers built-in **T3 Code** monitoring, leave it disabled when this
+controller owns T3 activity. `sidepulse doctor` shows its status. Sidepulse's Dark Hours applies to
+its own automatic output. Use this controller's brightness schedule for a Manual display.
+
 Inspect connected devices with:
 
 ```sh
@@ -146,9 +150,11 @@ an array containing its returned selector. To use both, include both selectors:
 ```
 
 Replace the placeholders with values from `sidepulse list --json`. Each device must be in Manual
-mode. LED counts are inferred from each model. An explicitly selected device must be present; there
-is no automatic fallback. If multiple devices of the preferred model are connected, select
-explicitly. An empty or duplicate selection is rejected.
+mode. A Dot can appear as a mounted drive or as a USB selector such as
+`/dev/sidepulse-usb/Dot-001-001`. Copy the selector as shown. LED counts are inferred from each
+model. An explicitly selected device must be present; there is no automatic fallback. If multiple
+devices of the preferred model are connected, select explicitly. An empty or duplicate selection is
+rejected.
 
 Legacy `device` and optional `ledCount` (`8` for Pro or `2` for Dot) still work, but cannot be mixed
 with `devices`. Remove the legacy keys to enable automatic selection. `--device` overrides saved

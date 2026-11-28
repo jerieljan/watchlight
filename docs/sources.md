@@ -1,5 +1,21 @@
 # Research sources
 
+## Sidepulse update compatibility — 2026-11-28
+
+Compared the previously checked `0.2.4.dev39+g20ca7fdd6` with the installed
+`0.2.4.dev109+g4ebe1a384`. Sidepulse now discovers more unmounted Dots and exposes them through
+`sidepulse list --json` as `SidePulse Dot` with `/dev/sidepulse-usb/Dot-BBB-AAA` selectors. The
+installed CLI resolves these logical USB selectors itself. The mounted Pro listing still provides
+the model and drive path used by this controller.
+[Upstream comparison](https://github.com/inteliwear/sidepulse/compare/20ca7fdd6...4ebe1a384)
+
+In the installed source, the service skips Manual devices when applying Dark Hours and automatic lid
+animations. Explicit `write --device` still goes directly through the local transport. Built-in T3
+Code monitoring is a separate activity source, disabled by default. Local `sidepulse doctor`
+reported it disabled during this check. Version 1 `program_status` reports still receive `ok: true`
+from the running service. It showed the temporary scope as working, then idle, and removed it on
+clear.
+
 ## Brightness compatibility — 2026-11-17
 
 Installed Sidepulse `0.2.4.dev39+g20ca7fdd6` implements `led_status.apply_brightness` by inserting

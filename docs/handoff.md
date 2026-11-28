@@ -1,5 +1,17 @@
 # Handoff
 
+## Sidepulse update compatibility — 2026-11-28
+
+Checked installed Sidepulse `0.2.4.dev109+g4ebe1a384`. Fixed LED writes to logical USB Dot selectors
+so Sidepulse resolves them directly. Mounted devices still require an existing directory. The README
+describes USB selection, built-in T3 monitoring and the scope of Dark Hours.
+
+The installed CLI accepted 80 animation and brightness combinations in dry runs. The animation
+writer reached the CLI for the connected Pro and a simulated USB Dot, skipped a duplicate, and
+rejected a missing mount. The running service acknowledged working, idle and clear in a temporary
+scope. Scope removal was confirmed. Physical LED playback, USB transfer, and closed-lid behavior
+remain unverified on this build. The controller and settings were left as found.
+
 ## Current status — 2026-11-17
 
 Brightness controls, daily schedules and the required two-file configuration format shipped in
