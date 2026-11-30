@@ -11,11 +11,11 @@ retains the detailed behavior and historical MVP context.
 ## Watchlight source modules — accepted 2026-11-30
 
 The project ID is `watchlight`. Use _Watchlight for Sidepulse_ when the hardware context helps. Keep
-the hub and its source modules in this repository. T3 Code is the first source. Planned OpenClaw and
-health-check modules will report observations to the hub, which owns Sidepulse output. The
-T3-specific scope below describes the existing integration. The first built-in module and its
-playback rules are implemented as recorded in [ADR-0014](adr/0014-module-boundary.md). User priority
-overrides and additional modules are future work.
+the hub and its source modules in this repository. T3 Code is the first source. OpenClaw observes
+the local gateway. Health checks are planned. The hub owns Sidepulse output. The T3-specific scope
+below describes the existing integration. The first built-in module and its playback rules are
+implemented as recorded in [ADR-0014](adr/0014-module-boundary.md). User priority overrides and
+health checks are future work. See [ADR-0015](adr/0015-openclaw.md) for OpenClaw.
 
 ## Separate connection configuration — accepted 2026-11-17
 

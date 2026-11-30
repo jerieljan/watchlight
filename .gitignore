@@ -10,3 +10,6 @@ servers.local.jsonc
 auth.jsonc
 *.pem
 *.key
+
+device.token
+device.token.*

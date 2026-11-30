@@ -8,7 +8,7 @@ import { cleanup, lockController } from "./lifecycle";
 if (process.argv.includes("--help")) {
   console.log(`Usage: bun run start [--config path] [options]
 Reads ~/.config/watchlight/config.jsonc (or XDG_CONFIG_HOME).
-Set modules to ["t3"] (default) or [] to disable T3.
+Built-in modules: t3 (default) and openclaw (opt-in).
 T3 reads modules/t3/servers.jsonc or the existing sibling servers.jsonc.
 Optional serversFile overrides the private path, relative to the config.
 The private file contains environments: [{ id, url, token, local: true }].
@@ -68,8 +68,8 @@ are used by default. No service is installed and no settings are changed.`);
           new Error("Startup cleanup failed; controller was not started"),
         );
       const modules = config.modules.t3
-        ? { t3: yield* prepareT3(config.modules.t3) }
-        : {};
+        ? { ...config.modules, t3: yield* prepareT3(config.modules.t3) }
+        : config.modules;
       const child = yield* Effect.acquireRelease(
         Effect.try({
           try: () => {

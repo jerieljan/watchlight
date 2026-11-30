@@ -15,7 +15,7 @@ export const bundledAnimations = fileURLToPath(
   new URL("../assets/animations/", import.meta.url),
 );
 export interface Options extends BrightnessOptions {
-  modules: { t3?: EnvironmentOptions[] };
+  modules: { t3?: EnvironmentOptions[]; openclaw?: string };
   ledCount: 2 | 8 | undefined;
   duration: number | undefined;
   liveAnimations: boolean;
@@ -149,17 +149,24 @@ export function options(args: string[]): Options {
   const modules = saved.modules === undefined ? ["t3"] : saved.modules;
   if (
     !Array.isArray(modules) ||
-    modules.some((id) => id !== "t3") ||
-    modules.length > 1
+    modules.some((id) => id !== "t3" && id !== "openclaw") ||
+    new Set(modules).size !== modules.length
   )
-    throw new Error("modules must list unique built-in module IDs (t3)");
+    throw new Error(
+      "modules must list unique built-in module IDs (t3, openclaw)",
+    );
   const enabledModules = modules.includes("t3")
     ? { t3: loadEnvironments(path, saved.serversFile, flags, duration) }
     : {};
   const animationDir = string("animationDir", config) ?? bundledAnimations;
   return {
     ...parseBrightness(config),
-    modules: enabledModules,
+    modules: {
+      ...enabledModules,
+      ...(modules.includes("openclaw")
+        ? { openclaw: join(dirname(path), "modules/openclaw") }
+        : {}),
+    },
     ledCount,
     duration,
     liveAnimations: boolean("liveAnimations", config),

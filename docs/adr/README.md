@@ -40,6 +40,9 @@ intent and finite animation deadlines.
 [ADR-0014: Run T3 as a built-in source](0014-module-boundary.md) records the module boundary,
 private config lookup, and display selection.
 
+[ADR-0015: Observe OpenClaw through its gateway](0015-openclaw.md) records local pairing, read
+permissions, activity signals, and display ownership.
+
 ## Superseded choices
 
 These are preserved in the relevant record's alternatives and consequences, not current defaults.

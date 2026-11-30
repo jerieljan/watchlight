@@ -3,6 +3,7 @@
   // Keep URLs and tokens in the separate private file, not here.
   // Agents editing display settings do not need to read serversFile.
   // T3 reads modules/t3/servers.jsonc (chmod 600), with legacy sibling fallback.
+  // Add "openclaw" here to share the displays with the local gateway observer.
   "modules": ["t3"],
   // Relative paths resolve beside this config, including with --config.
   // Restart after editing either file. Connection settings are not allowed here.

@@ -1,3 +1,4 @@
+import { openclawSource } from "./modules/openclaw";
 import { Effect } from "effect";
 import { brightnessAt } from "./brightness";
 import { AnimationOutput, startupDurationMs } from "./animations";
@@ -55,6 +56,8 @@ export async function runController(config: ResolvedOptions) {
       const sources = config.modules.t3
         ? [t3Source(config.modules.t3, hub)]
         : [];
+      if (config.modules.openclaw)
+        sources.push(openclawSource(config.modules.openclaw));
       logStartup(
         config,
         sources.map((source) => source.id),

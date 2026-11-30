@@ -363,3 +363,12 @@ ordinary resumed failure. A simulated incompatible stream exposed an unclosed he
 that path. Explicit failure cleanup in `src/connection.ts` now closes them before retry or
 isolation. Repeated launcher subprocess checks verified natural, bounded shutdown after
 authentication rejection, protocol rejection, and reconnect.
+
+## OpenClaw gateway on the Mac mini
+
+OpenClaw 2026.11.12 accepts a roster subscription with an active-only initial list. The live gateway
+rejected session-only reads from a paired device without a verified profile. It accepted
+`operator.read` on the same identity and returned a zero active count on a fresh device-token
+connection. The SDK is pinned to the installed release. See the upstream
+[client guide](https://docs.openclaw.ai/gateway/clients) and
+[scope reference](https://docs.openclaw.ai/gateway/operator-scopes).

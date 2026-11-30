@@ -3,7 +3,7 @@
 Watchlight shows [T3 Code](https://github.com/pingdotgg/t3code) activity on a dedicated
 [Sidepulse](https://github.com/inteliwear/sidepulse) display. One Mac can observe local and remote
 T3 environments, signal when work needs attention or finishes, and stay awake while work continues.
-OpenClaw activity and Mac mini health checks are planned as additional sources.
+An optional OpenClaw module shows active sessions on the local gateway with a yellow roll.
 
 Built with TypeScript, Effect, and Bun.
 
@@ -23,17 +23,16 @@ developer prefers the way they want SidePulse to behave while T3 Code is running
 
 > [!IMPORTANT]
 >
-> This integration uses T3 Code as its activity source and requires your SidePulse display in
-> **Manual mode**. Keep SidePulse’s service running for sleep prevention.
-> [Why this setup?](#why-this-setup)
+> Live LED output requires your SidePulse display in **Manual mode**. Keep SidePulse’s service
+> running for sleep prevention. [Why this setup?](#why-this-setup)
 
 ## Requirements
 
 - macOS for the tested hardware and sleep-prevention setup. **Other operating systems have not been
   validated.**
 - [Bun](https://bun.sh/docs/installation) 1.3.1 or higher.
-- A running T3 Code server (nightly) for each environment, with a dedicated credential granting only
-  `orchestration:read`.
+- For the T3 module, a running T3 Code server (nightly) for each environment, with a dedicated
+  credential granting only `orchestration:read`.
   - T3 Code rapidly sees updates. It's relatively stable even on nightly, but if the protocol
     changes then expect this to break.
 - For live output, the [Sidepulse CLI and service](https://github.com/inteliwear/sidepulse), plus a
@@ -107,6 +106,23 @@ server cannot be detected. The separate servers file must exclude group/other ac
 has no saved tokens; use permissions `600`. It accepts only an `environments` array. Put brightness,
 device selection, duration, and other general settings in `config.jsonc`.
 
+### Observe the local OpenClaw gateway
+
+Set `"modules": ["t3", "openclaw"]` in the general config to let one Watchlight controller choose
+between both sources. Use `["openclaw"]` to observe OpenClaw alone. Restart the existing controller
+once after changing the list. Keep Sidepulse’s built-in T3 integration disabled.
+
+Watchlight connects to the local gateway on port 18789. On first pairing, supply the shared gateway
+token in the process environment as `WATCHLIGHT_OPENCLAW_BOOTSTRAP_TOKEN`. If approval is requested,
+review the Watchlight request with `openclaw devices list` and approve that request ID. The module
+stores its own signing key and device token under `modules/openclaw/` beside the selected config.
+Remove the bootstrap variable for subsequent launches.
+
+The paired operator device requests `operator.read`. This grants general gateway read access.
+Watchlight subscribes to roster changes with message bodies disabled and reads the visible active
+session count. A positive count selects yellow roll at the same priority as T3 work. A tie keeps the
+current signal. Idle or disconnected OpenClaw withdraws its signal and contributes no power claim.
+
 ### Check the connection first
 
 The example enables live LEDs and power reporting. Override both for the first run:
@@ -179,11 +195,11 @@ never redirects writes to another device. Restart after reconnecting or changing
 
 I built this around T3 Code because that is where I manage my coding work across local and remote
 environments. I want the display to reflect the tasks T3 knows about, including concurrent work,
-pending input, and subagents. T3 is the source of activity state for this project.
+pending input, and subagents. T3 is the source of activity state for those tasks.
 
 This also avoids maintaining separate hooks for each coding harness and installing reporting helpers
 on every remote machine. The controller subscribes to each configured T3 environment through its
-read-only status stream. Work started outside T3 is intentionally invisible, and the controller
+read-only status stream. Work started outside T3 is invisible to that module, and its observer
 depends on T3 reporting its state correctly.
 
 SidePulse still provides the device tooling and sleep-management service. This project uses its CLI

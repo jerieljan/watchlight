@@ -17,6 +17,7 @@
     "hooks:install": "git config core.hooksPath .githooks"
   },
   "dependencies": {
+    "@openclaw/gateway-client": "2026.11.12",
     "effect": "4.1.4",
     "jsonc-parser": "^3.3.1"
   },

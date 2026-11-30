@@ -1,5 +1,17 @@
 # Handoff
 
+## OpenClaw gateway observer
+
+OpenClaw is opt-in. On the Mac mini its paired device authenticated with only `operator.read` and
+subscribed to the live roster using its saved token. The gateway reported zero active sessions. The
+narrower session-only scope required a verified user profile. A simulated gateway exercised
+active-at-connect, interrupted observation, reconnect during a run, and idle. A later authorized
+live turn returned ready. Two observers saw one active session, including one that connected
+mid-run. The isolated controller recorded the Dot accepting yellow roll and then off after the count
+returned to zero. Visual appearance was not observed. The combined controller was restored in tmux.
+The user also confirmed that Watchlight picked up OpenClaw sessions started outside this thread.
+Keep one Watchlight controller for both sources. See [ADR-0015](adr/0015-openclaw.md).
+
 The controller now prints its commit, active module IDs, outputs, and duration on stderr at startup.
 
 ## First built-in module — 2026-11-30
