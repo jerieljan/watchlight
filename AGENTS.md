@@ -1,4 +1,4 @@
-# Working on sidepulse-t3code
+# Working on Watchlight
 
 ## Current authorization
 

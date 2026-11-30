@@ -3,7 +3,7 @@
   // URLs and tokens belong only in your private copy. Never commit them.
   // Agents changing general settings should not read this file.
   // On each machine running T3, issue a read-only bearer token:
-  // t3 auth session issue --scope orchestration:read --label sidepulse-t3code --ttl 30d --token-only
+  // t3 auth session issue --scope orchestration:read --label watchlight --ttl 30d --token-only
   // Paste the output into token below. Renew before expiry and restart.
   // A short-lived t3 pair code is not a bearer token.
   "environments": [

@@ -76,7 +76,7 @@ without reading the private file. This separation does not change an agent's fil
 On each machine running T3, issue a dedicated read-only bearer credential using its CLI:
 
 ```sh
-t3 auth session issue --scope orchestration:read --label sidepulse-t3code --ttl 30d --token-only
+t3 auth session issue --scope orchestration:read --label watchlight --ttl 30d --token-only
 ```
 
 Check `t3 auth session issue --help` against your installed version. Paste the output into the
