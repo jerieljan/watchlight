@@ -8,6 +8,14 @@ known limits.
 See the [ADR registry](adr/README.md) for decision rationale, and superseded choices. This document
 retains the detailed behavior and historical MVP context.
 
+## Watchlight source modules — accepted 2026-11-30
+
+The project ID is `watchlight`. Use _Watchlight for Sidepulse_ when the hardware context helps. Keep
+the hub and its source modules in this repository. T3 Code is the first source. Planned OpenClaw and
+health-check modules will report observations to the hub, which owns Sidepulse output. The
+T3-specific scope below describes the existing integration. Manifest fields and priority rules for
+overlapping sources are still proposals.
+
 ## Separate connection configuration — accepted 2026-11-17
 
 Require `config.jsonc` for general settings and a sibling private `servers.jsonc` object containing

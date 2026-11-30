@@ -7,7 +7,7 @@ import { parseBrightness, type BrightnessOptions } from "./brightness";
 
 export const configDirectory = join(
   process.env.XDG_CONFIG_HOME || join(homedir(), ".config"),
-  "sidepulse-t3code",
+  "watchlight",
 );
 export const bundledAnimations = fileURLToPath(
   new URL("../assets/animations/", import.meta.url),

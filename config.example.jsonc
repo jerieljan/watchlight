@@ -1,5 +1,5 @@
 {
-  // General settings: copy to ~/.config/sidepulse-t3code/config.jsonc.
+  // General settings: copy to ~/.config/watchlight/config.jsonc.
   // Keep URLs and tokens in the separate private file, not here.
   // Agents editing display settings do not need to read serversFile.
   // Both files are required. Copy servers.example.jsonc beside this file

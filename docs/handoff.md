@@ -1,5 +1,12 @@
 # Handoff
 
+## Watchlight naming and repository scope — 2026-11-30
+
+The package ID is now `watchlight`, and the README uses _Watchlight for Sidepulse_. The hub and
+future sources belong in this repository. T3 Code is the only implemented source. The default
+configuration directory is now `watchlight` under the XDG configuration root. The power scope is
+still `sidepulse-t3code`. See the [design](design.md) for the agreed direction.
+
 ## Sidepulse update compatibility — 2026-11-28
 
 Checked installed Sidepulse `0.2.4.dev109+g4ebe1a384`. Fixed LED writes to logical USB Dot selectors

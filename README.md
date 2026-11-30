@@ -1,16 +1,15 @@
-# sidepulse-t3code
+# Watchlight for Sidepulse
 
-Standalone utility that bridges SidePulse to T3 Code. Shows
-[T3 Code](https://github.com/pingdotgg/t3code) activity on a dedicated
-[Sidepulse](https://github.com/inteliwear/sidepulse) display. Supports monitoring local and remote
-T3 environments from one Mac, see when work needs attention or finishes, and keep the Mac awake
-while monitored work continues via SidePulse's implementation.
+Watchlight shows [T3 Code](https://github.com/pingdotgg/t3code) activity on a dedicated
+[Sidepulse](https://github.com/inteliwear/sidepulse) display. One Mac can observe local and remote
+T3 environments, signal when work needs attention or finishes, and stay awake while work continues.
+OpenClaw activity and Mac mini health checks are planned as additional sources.
 
 Built with TypeScript, Effect, and Bun.
 
 The controller reads T3's environment status streams and uses the installed Sidepulse CLI for LED
 output and one combined sleep-prevention report. Remote environments need no extra monitoring
-service. Work launched outside T3 is outside this project's scope.
+service. The T3 source observes only work recorded by T3.
 
 **Experimental:** used successfully in a small macOS setup and only on a single SidePulse Pro (SD
 card slot) and a single SidePulse Dot. T3's status interfaces can change between versions. Service
@@ -59,21 +58,20 @@ bun install --frozen-lockfile
 Copy both example files outside the repository:
 
 ```sh
-mkdir -p ~/.config/sidepulse-t3code
-chmod 700 ~/.config/sidepulse-t3code
-cp config.example.jsonc ~/.config/sidepulse-t3code/config.jsonc
-cp servers.example.jsonc ~/.config/sidepulse-t3code/servers.jsonc
-chmod 600 ~/.config/sidepulse-t3code/servers.jsonc
+mkdir -p ~/.config/watchlight
+chmod 700 ~/.config/watchlight
+cp config.example.jsonc ~/.config/watchlight/config.jsonc
+cp servers.example.jsonc ~/.config/watchlight/servers.jsonc
+chmod 600 ~/.config/watchlight/servers.jsonc
 ```
 
-Both files are required. If you use `XDG_CONFIG_HOME`, place them in
-`$XDG_CONFIG_HOME/sidepulse-t3code` instead. JSONC accepts comments and trailing commas.
-`config.jsonc` holds general settings; its sibling `servers.jsonc` holds connection details. An
-optional `serversFile` setting changes the private file location. Relative paths resolve beside
-`config.jsonc`, including when using `--config`; absolute paths also work. Missing files stop
-startup, including when connection overrides are supplied. Inline connection settings are rejected.
-Agents can edit general settings without reading the private file. This separation does not change
-an agent's filesystem permissions.
+Both files are required. If you use `XDG_CONFIG_HOME`, place them in `$XDG_CONFIG_HOME/watchlight`
+instead. JSONC accepts comments and trailing commas. `config.jsonc` holds general settings; its
+sibling `servers.jsonc` holds connection details. An optional `serversFile` setting changes the
+private file location. Relative paths resolve beside `config.jsonc`, including when using
+`--config`; absolute paths also work. Missing files stop startup, including when connection
+overrides are supplied. Inline connection settings are rejected. Agents can edit general settings
+without reading the private file. This separation does not change an agent's filesystem permissions.
 
 On each machine running T3, issue a dedicated read-only bearer credential using its CLI:
 

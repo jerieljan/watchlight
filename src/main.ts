@@ -7,7 +7,7 @@ import { cleanup, lockController } from "./lifecycle";
 
 if (process.argv.includes("--help")) {
   console.log(`Usage: bun run start [--config path] [options]
-Reads ~/.config/sidepulse-t3code/config.jsonc (or XDG_CONFIG_HOME).
+Reads ~/.config/watchlight/config.jsonc (or XDG_CONFIG_HOME).
 Both config.jsonc and its sibling servers.jsonc are required.
 Optional serversFile overrides the private path, relative to the config.
 The private file contains environments: [{ id, url, token, local: true }].
