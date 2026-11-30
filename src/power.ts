@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { sidepulseCommand } from "./sidepulse";
-import type { Intent } from "./state";
+import type { Power } from "./hub";
 
 const acknowledgement = Schema.decodeUnknownSync(
   Schema.Struct({ ok: Schema.Literal(true) }),
@@ -40,14 +40,14 @@ export class PowerOutput {
     });
   }
 
-  update(intent: Intent, now: number) {
-    if (intent.power === "unknown") {
+  update(power: Power, now: number) {
+    if (power === "unknown") {
       // Release our claim, without asserting that disconnected work completed.
       if (this.previous === "clear" || this.previous === undefined)
         return Effect.void;
       return this.send("clear", now);
     }
-    const state = intent.power === "working" ? "working" : "idle";
+    const state = power === "working" ? "working" : "idle";
     // Refresh the single scope so daemon restarts recover without a T3 transition.
     if (state === this.previous && now - this.lastSent < 10_000)
       return Effect.void;

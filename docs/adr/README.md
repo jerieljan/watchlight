@@ -37,6 +37,9 @@ Accepted extension:
 2026-11-17. Adds global brightness and daily host-local scheduling while preserving separate power
 intent and finite animation deadlines.
 
+[ADR-0014: Run T3 as a built-in source](0014-module-boundary.md) records the module boundary,
+private config lookup, and display selection.
+
 ## Superseded choices
 
 These are preserved in the relevant record's alternatives and consequences, not current defaults.

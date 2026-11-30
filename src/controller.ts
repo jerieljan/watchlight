@@ -1,16 +1,12 @@
 import { Effect } from "effect";
 import { brightnessAt } from "./brightness";
-import {
-  AnimationOutput,
-  startupDurationMs,
-  completionDurationMs,
-} from "./animations";
+import { AnimationOutput, startupDurationMs } from "./animations";
 import type { ResolvedOptions } from "./devices";
-import { follow } from "./connection";
-import { ConsoleOutput } from "./output";
+import { Hub, powerIntent } from "./hub";
+import { t3Source } from "./modules/t3";
+import { animationFile, ConsoleOutput } from "./output";
+import { logStartup } from "./startup";
 import { PowerOutput } from "./power";
-import { RecoverySignals } from "./recovery";
-import { AggregateState } from "./state";
 
 export async function runController(config: ResolvedOptions) {
   const stop = Effect.callback<void>((resume) => {
@@ -55,14 +51,13 @@ export async function runController(config: ResolvedOptions) {
         ...display,
         id: String(index),
       }));
-      const state = new AggregateState(
-        config.environments,
-        new Map(
-          outputs.map((display) => [
-            display.id,
-            completionDurationMs(display.ledCount),
-          ]),
-        ),
+      const hub = new Hub(outputs);
+      const sources = config.modules.t3
+        ? [t3Source(config.modules.t3, hub)]
+        : [];
+      logStartup(
+        config,
+        sources.map((source) => source.id),
       );
       const power = config.livePower
         ? yield* Effect.acquireRelease(
@@ -89,6 +84,7 @@ export async function runController(config: ResolvedOptions) {
               display.device as string,
               config.animationDir,
               display.ledCount,
+              sources.flatMap((source) => Object.values(source.manifest)),
             ),
             (writer) =>
               writer.write("immediate-off").pipe(
@@ -120,72 +116,74 @@ export async function runController(config: ResolvedOptions) {
       const changed = () => {
         const now = performance.now();
         const brightness = brightnessAt(config);
-        output.write(
-          state.intent(now, outputs[0]?.id),
-          outputs.map((display) => ({
+        const observations = sources.map((source) => source.observe(now));
+        const power = powerIntent(observations);
+        const displays = outputs.map((display) => {
+          const signal = hub.select(display.id, observations, now);
+          return {
             device: display.device,
             ledCount: display.ledCount,
-            animation: state.intent(now, display.id).animation,
+            animation: signal?.animation ?? "immediate-off",
+            signal: signal?.id,
+            priority: signal?.priority,
+            animationFile: animationFile(
+              signal?.animation ?? "immediate-off",
+              display.ledCount,
+              signal ? signal.sharedAsset : true,
+            ),
             brightness,
-          })),
+          };
+        });
+        output.write(
+          {
+            ...(sources.length === 1 ? observations[0]?.details : {}),
+            sources: Object.fromEntries(
+              sources.map((source, index) => [
+                source.id,
+                observations[index]?.details,
+              ]),
+            ),
+            power,
+            animation: displays[0]?.animation,
+          },
+          displays,
         );
       };
-      const recovery = new RecoverySignals();
-      yield* Effect.acquireRelease(
-        Effect.sync(() => recovery.start()),
-        (close) => Effect.sync(close),
-      );
       changed();
       const render = Effect.forever(
         Effect.gen(function* () {
           changed();
           if (power)
             yield* power.update(
-              state.intent(performance.now()),
+              powerIntent(
+                sources.map((source) => source.observe(performance.now())),
+              ),
               performance.now(),
             );
           yield* Effect.forEach(
             animations,
             (display) =>
               Effect.gen(function* () {
-                const animation = state.intent(
-                  performance.now(),
+                const now = performance.now();
+                const signal = hub.select(
                   display.id,
-                ).animation;
+                  sources.map((source) => source.observe(now)),
+                  now,
+                );
+                const animation = signal?.animation ?? "immediate-off";
                 const written = yield* display.writer.write(
                   animation,
                   brightnessAt(config),
+                  Boolean(signal?.durationMs),
                 );
-                if (written && animation === "lid-open")
-                  state.completionWritten(performance.now(), display.id);
+                if (written) hub.written(display.id, signal, performance.now());
               }),
             { concurrency: "unbounded" },
           );
           yield* Effect.sleep(250);
         }),
       );
-      const subscriptions = config.environments.map((environment) => {
-        const activity = state.environments.get(environment.id);
-        if (!activity || !environment.token)
-          throw new Error("Missing environment state or credential");
-        return follow(
-          environment.url,
-          environment.token,
-          activity,
-          changed,
-          recovery,
-        ).pipe(
-          Effect.catch((error) =>
-            Effect.sync(() => {
-              activity.disconnected();
-              changed();
-              console.error(
-                `[${environment.id}] ${error.message}; environment unavailable; fix configuration or credentials and restart`,
-              );
-            }),
-          ),
-        );
-      });
+      const subscriptions = sources.map((source) => source.run(changed));
       yield* Effect.all([...subscriptions, render], {
         concurrency: "unbounded",
       });

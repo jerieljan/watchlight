@@ -37,7 +37,7 @@ function cli(args: string[]) {
       new Error("T3 credential command failed; inspect the CLI separately"),
   });
 }
-export function credentials(config: EnvironmentOptions) {
+function credentials(config: EnvironmentOptions) {
   if (!config.localSession)
     return config.token
       ? Effect.succeed(config.token)
@@ -78,4 +78,12 @@ export function credentials(config: EnvironmentOptions) {
         }),
       ),
   ).pipe(Effect.map((session) => session.token));
+}
+
+export function prepareT3(environments: EnvironmentOptions[]) {
+  return Effect.forEach(environments, (environment) =>
+    credentials(environment).pipe(
+      Effect.map((token) => ({ ...environment, token, localSession: false })),
+    ),
+  );
 }

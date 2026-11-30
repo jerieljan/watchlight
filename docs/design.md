@@ -13,11 +13,13 @@ retains the detailed behavior and historical MVP context.
 The project ID is `watchlight`. Use _Watchlight for Sidepulse_ when the hardware context helps. Keep
 the hub and its source modules in this repository. T3 Code is the first source. Planned OpenClaw and
 health-check modules will report observations to the hub, which owns Sidepulse output. The
-T3-specific scope below describes the existing integration. Manifest fields and priority rules for
-overlapping sources are still proposals.
+T3-specific scope below describes the existing integration. The first built-in module and its
+playback rules are implemented as recorded in [ADR-0014](adr/0014-module-boundary.md). User priority
+overrides and additional modules are future work.
 
 ## Separate connection configuration — accepted 2026-11-17
 
+ADR-0014 updates the default private path and makes this requirement conditional on enabling T3.
 Require `config.jsonc` for general settings and a sibling private `servers.jsonc` object containing
 only the nonempty `environments` array. An optional `serversFile` override resolves relative to the
 selected config or accepts an absolute path. Missing files stop startup. Reject inline connection

@@ -47,6 +47,9 @@ Console-only operation with a saved token does not need the Sidepulse CLI or har
 
 Use the `t3` CLI on your environments to issue credentials or use temporary local sessions.
 
+The startup line on stderr shows the Watchlight commit, active module IDs, enabled outputs, and run
+duration. A `-dirty` suffix means Git found changes to tracked files.
+
 ## Setup
 
 Clone or download this repository, open its directory, and install the locked dependencies:
@@ -58,20 +61,22 @@ bun install --frozen-lockfile
 Copy both example files outside the repository:
 
 ```sh
-mkdir -p ~/.config/watchlight
+mkdir -p ~/.config/watchlight/modules/t3
 chmod 700 ~/.config/watchlight
 cp config.example.jsonc ~/.config/watchlight/config.jsonc
-cp servers.example.jsonc ~/.config/watchlight/servers.jsonc
-chmod 600 ~/.config/watchlight/servers.jsonc
+cp servers.example.jsonc ~/.config/watchlight/modules/t3/servers.jsonc
+chmod 600 ~/.config/watchlight/modules/t3/servers.jsonc
 ```
 
-Both files are required. If you use `XDG_CONFIG_HOME`, place them in `$XDG_CONFIG_HOME/watchlight`
-instead. JSONC accepts comments and trailing commas. `config.jsonc` holds general settings; its
-sibling `servers.jsonc` holds connection details. An optional `serversFile` setting changes the
-private file location. Relative paths resolve beside `config.jsonc`, including when using
-`--config`; absolute paths also work. Missing files stop startup, including when connection
-overrides are supplied. Inline connection settings are rejected. Agents can edit general settings
-without reading the private file. This separation does not change an agent's filesystem permissions.
+T3 is the default built-in module. Set `"modules": []` in `config.jsonc` to disable it, or
+`"modules": ["t3"]` to enable it explicitly. The hub reads private T3 settings only when enabled.
+Use `$XDG_CONFIG_HOME/watchlight` if you set that environment variable. JSONC accepts comments and
+trailing commas. Restart after editing either file.
+
+T3 first uses an explicit `serversFile` if set. Otherwise it checks `modules/t3/servers.jsonc`
+beside the general config, then uses the legacy sibling `servers.jsonc` if the module file is
+absent. Relative overrides resolve beside the selected general config. An unreadable or invalid
+selected file stops startup. The private file is required even with CLI connection overrides.
 
 On each machine running T3, issue a dedicated read-only bearer credential using its CLI:
 

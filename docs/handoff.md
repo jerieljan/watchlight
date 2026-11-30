@@ -1,5 +1,17 @@
 # Handoff
 
+The controller now prints its commit, active module IDs, outputs, and duration on stderr at startup.
+
+## First built-in module — 2026-11-30
+
+The T3 observer, protocol, credentials, private settings, and recovery now live in
+`src/modules/t3/`. The hub selects a display signal from enabled modules and tracks finite playback
+per display. Existing installs can keep the sibling private file. New setups use
+`modules/t3/servers.jsonc`. See [ADR-0014](adr/0014-module-boundary.md). Direct checks covered
+synthetic T3 event replay, config precedence, permissions, disabled T3, competing signals, and
+bounded isolated console runs. Live T3 streams and physical playback on this Mac mini remain
+unverified after extraction. OpenClaw and user priority overrides are deferred.
+
 ## Watchlight naming and repository scope — 2026-11-30
 
 The package, Rig metadata, and credential examples use `watchlight`. The README uses _Watchlight for

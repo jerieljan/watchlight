@@ -1,25 +1,12 @@
 import type { ShellEvent, Thread } from "./protocol";
 
-export type Animation =
-  | "cyan-roll"
-  | "cyan-scanner"
-  | "lid-open"
-  | "immediate-off"
-  | "amber-pulse"
-  | "ember-idle"
-  | "purple-idle";
-export type Power = "working" | "idle" | "unknown";
-export interface Intent {
-  animation: Animation;
-  power: Power;
-  health: "synchronizing" | "live" | "disconnected";
-  activeThreads: number;
-  environments: EnvironmentIntent[];
-}
+import type { Hub, Power, Observation } from "../../hub";
+import { signals } from "./manifest";
+type Health = "synchronizing" | "live" | "disconnected";
 export interface EnvironmentIntent {
   id: string;
   local: boolean;
-  health: Intent["health"];
+  health: Health;
   activeThreads: number;
   confirmed: boolean;
   power: Power;
@@ -54,7 +41,7 @@ const userVisible = (t: Thread) =>
 export class ActivityState {
   threads = new Map<string, Thread>();
   sequence: number | undefined;
-  health: Intent["health"] = "synchronizing";
+  health: Health = "synchronizing";
   private seen = new Set<string>();
   private lastPower: Power = "unknown";
   private uncertainSince: number | undefined;
@@ -181,20 +168,12 @@ export class ActivityState {
 /** Shared activity and power, with completion playback tracked per display. */
 export class AggregateState {
   readonly environments: Map<string, ActivityState>;
-  private readonly playback: Map<string, { duration: number; until: number }>;
   private finalCompletion = false;
 
   constructor(
     environments: { id: string; local: boolean }[],
-    completionMs: number | ReadonlyMap<string, number>,
+    private readonly playback: Pick<Hub, "trigger" | "cancel">,
   ) {
-    this.playback = new Map(
-      [
-        ...(typeof completionMs === "number"
-          ? new Map([["default", completionMs]])
-          : completionMs),
-      ].map(([id, duration]) => [id, { duration, until: 0 }]),
-    );
     this.environments = new Map(
       environments.map(({ id, local }) => [
         id,
@@ -208,25 +187,13 @@ export class AggregateState {
       state.summary(now),
     );
     if (summaries.some((summary) => !summary.confirmed)) return;
-    for (const playback of this.playback.values())
-      if (now >= playback.until) playback.until = now + playback.duration;
+    this.playback.trigger(signals.completed, now);
     this.finalCompletion = summaries.every(
       (summary) => summary.activeThreads === 0,
     );
   }
 
-  completionWritten(now: number, display = "default") {
-    // Allow a full playback after transport acknowledgement, not event receipt.
-    const playback = this.playback.get(display);
-    if (playback && playback.until > 0)
-      playback.until = now + playback.duration;
-  }
-
-  private cancelCompletion() {
-    for (const playback of this.playback.values()) playback.until = 0;
-  }
-
-  intent(now: number, display = "default"): Intent {
+  observe(now: number): Observation {
     const environments = [...this.environments.values()].map((state) =>
       state.summary(now),
     );
@@ -244,7 +211,7 @@ export class AggregateState {
       : confirmed
         ? "idle"
         : "unknown";
-    const health: Intent["health"] = environments.some(
+    const health: Health = environments.some(
       (environment) => environment.health === "disconnected",
     )
       ? "disconnected"
@@ -253,36 +220,35 @@ export class AggregateState {
           )
         ? "synchronizing"
         : "live";
-    const base = { power, health, activeThreads, environments };
+    const base = { power, details: { health, activeThreads, environments } };
     if (!confirmed) {
-      this.cancelCompletion();
-      return { ...base, animation: "purple-idle" };
+      this.playback.cancel(signals.completed);
+      return { ...base, signals: [signals.unknown] };
     }
     const all = [...this.environments.values()].flatMap((state) => [
       ...state.threads.values(),
     ]);
     const current = all.filter(visible);
     if (current.some((t) => t.pendingRuntimeRequest !== null)) {
-      this.cancelCompletion();
-      return { ...base, animation: "amber-pulse" };
+      this.playback.cancel(signals.completed);
+      return { ...base, signals: [signals.input] };
     }
     if (current.some((t) => t.status === "failed")) {
-      this.cancelCompletion();
-      return { ...base, animation: "ember-idle" };
+      this.playback.cancel(signals.completed);
+      return { ...base, signals: [signals.failed] };
     }
-    if (this.finalCompletion && activeThreads) this.cancelCompletion();
-    if (now < (this.playback.get(display)?.until ?? 0))
-      return { ...base, animation: "lid-open" };
+    if (this.finalCompletion && activeThreads)
+      this.playback.cancel(signals.completed);
     const remoteWorking = environments.some(
       (environment) => !environment.local && environment.activeThreads > 0,
     );
     return {
       ...base,
-      animation: remoteWorking
-        ? "cyan-scanner"
+      signals: remoteWorking
+        ? [signals.remote]
         : activeThreads
-          ? "cyan-roll"
-          : "immediate-off",
+          ? [signals.local]
+          : [],
     };
   }
 }

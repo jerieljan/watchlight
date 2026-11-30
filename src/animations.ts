@@ -5,34 +5,25 @@ import { applyBrightness } from "./brightness";
 import { selectDisplays } from "./devices";
 import { animationFile } from "./output";
 import { sidepulseCommand as command } from "./sidepulse";
-import type { Animation } from "./state";
 
-type Program = Animation | "startup-ball-bounce";
+import type { Signal } from "./hub";
 export const startupDurationMs = (ledCount: 2 | 8) =>
   ledCount === 2 ? 1800 : 4720;
-export const completionDurationMs = (ledCount: 2 | 8) =>
-  ledCount === 2 ? 4350 : 5030;
-
-const presets: Program[] = [
-  "startup-ball-bounce",
-  "cyan-roll",
-  "cyan-scanner",
-  "lid-open",
-  "immediate-off",
-  "amber-pulse",
-  "ember-idle",
-  "purple-idle",
-];
 
 export class AnimationOutput {
-  private previous: Program | undefined;
+  private previous: string | undefined;
   private previousBrightness: number | undefined;
   private constructor(
     readonly device: string,
-    readonly programs: Map<Program, string>,
+    readonly programs: Map<string, string>,
   ) {}
 
-  static open(device: string, directory: string, ledCount: 2 | 8) {
+  static open(
+    device: string,
+    directory: string,
+    ledCount: 2 | 8,
+    signals: readonly Signal[] = [],
+  ) {
     return Effect.gen(function* () {
       const listing = yield* command(["list", "--json"]);
       yield* Effect.try({
@@ -47,13 +38,19 @@ export class AnimationOutput {
             ? error
             : new Error("Cannot validate Sidepulse device"),
       });
+      const assets = new Map([
+        ["immediate-off", true],
+        ["startup-ball-bounce", false],
+      ]);
+      for (const signal of signals)
+        assets.set(signal.animation, signal.sharedAsset ?? false);
       const programs = yield* Effect.tryPromise({
         try: async () =>
           new Map(
             await Promise.all(
-              presets.map(async (preset) => {
+              Array.from(assets, async ([preset, shared]) => {
                 const text = await Bun.file(
-                  join(directory, animationFile(preset, ledCount)),
+                  join(directory, animationFile(preset, ledCount, shared)),
                 ).text();
                 if (!text.trim() || text.length > 65536)
                   throw new Error("asset");
@@ -67,14 +64,14 @@ export class AnimationOutput {
     });
   }
 
-  write(animation: Program, brightness = 100) {
+  write(animation: string, brightness = 100, finite = false) {
     const self = this;
     return Effect.gen(function* () {
       if (
         self.previous === animation &&
         (self.previousBrightness === brightness ||
           animation === "immediate-off" ||
-          animation === "lid-open" ||
+          finite ||
           animation === "startup-ball-bounce")
       )
         return false;

@@ -1,14 +1,15 @@
 import { fileURLToPath } from "node:url";
 import { Cause, Effect } from "effect";
 import { options } from "./config";
-import { credentials } from "./credentials";
+import { prepareT3 } from "./modules/t3/credentials";
 import { resolveDisplays, type ResolvedOptions } from "./devices";
 import { cleanup, lockController } from "./lifecycle";
 
 if (process.argv.includes("--help")) {
   console.log(`Usage: bun run start [--config path] [options]
 Reads ~/.config/watchlight/config.jsonc (or XDG_CONFIG_HOME).
-Both config.jsonc and its sibling servers.jsonc are required.
+Set modules to ["t3"] (default) or [] to disable T3.
+T3 reads modules/t3/servers.jsonc or the existing sibling servers.jsonc.
 Optional serversFile overrides the private path, relative to the config.
 The private file contains environments: [{ id, url, token, local: true }].
 Keep serversFile permissions 600. Inline connection settings are rejected.
@@ -66,18 +67,9 @@ are used by default. No service is installed and no settings are changed.`);
         return yield* Effect.fail(
           new Error("Startup cleanup failed; controller was not started"),
         );
-      const environments = yield* Effect.forEach(
-        config.environments,
-        (environment) =>
-          credentials(environment).pipe(
-            Effect.map((token) => ({
-              ...environment,
-              url: environment.url.href,
-              token,
-              localSession: false,
-            })),
-          ),
-      );
+      const modules = config.modules.t3
+        ? { t3: yield* prepareT3(config.modules.t3) }
+        : {};
       const child = yield* Effect.acquireRelease(
         Effect.try({
           try: () => {
@@ -97,7 +89,7 @@ are used by default. No service is installed and no settings are changed.`);
               lock.update(child.pid);
               child.send({
                 ...config,
-                environments,
+                modules,
               });
             } catch {
               child.kill("SIGKILL");

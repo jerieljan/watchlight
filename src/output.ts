@@ -1,29 +1,32 @@
-import type { Animation, Intent } from "./state";
+import type { Power } from "./hub";
 
 export interface DisplayIntent {
   device: string | undefined;
   ledCount: 2 | 8;
-  animation: Animation;
+  animation: string;
   brightness: number;
+  animationFile: string;
 }
 
-const countSpecific = new Set([
-  "startup-ball-bounce",
-  "cyan-roll",
-  "cyan-scanner",
-  "lid-open",
-  "ember-idle",
-  "purple-idle",
-]);
-export const animationFile = (animation: string, ledCount: 2 | 8) =>
-  `${animation}${countSpecific.has(animation) ? `-${ledCount}` : ""}.LED`;
+export const animationFile = (
+  animation: string,
+  ledCount: 2 | 8,
+  shared = false,
+) => `${animation}${shared ? "" : `-${ledCount}`}.LED`;
 export class ConsoleOutput {
   private previous = "";
   constructor(
     readonly liveAnimations = false,
     readonly livePower = false,
   ) {}
-  write(intent: Intent, displays: DisplayIntent[]) {
+  write(
+    intent: {
+      power: Power;
+      animation: string | undefined;
+      sources: Record<string, unknown>;
+    },
+    displays: DisplayIntent[],
+  ) {
     const signature = JSON.stringify({ intent, displays });
     if (signature === this.previous) return;
     this.previous = signature;
@@ -41,7 +44,6 @@ export class ConsoleOutput {
         // Unresolved console previews show both model variants, without discovery.
         displays: displays.map((display) => ({
           ...display,
-          animationFile: animationFile(display.animation, display.ledCount),
           animationCommand: [
             "sidepulse",
             "write",

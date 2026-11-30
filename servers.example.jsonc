@@ -1,5 +1,5 @@
 {
-  // PRIVATE: copy to ~/.config/watchlight/servers.jsonc and chmod 600.
+  // PRIVATE: copy to ~/.config/watchlight/modules/t3/servers.jsonc and chmod 600.
   // URLs and tokens belong only in your private copy. Never commit them.
   // Agents changing general settings should not read this file.
   // On each machine running T3, issue a read-only bearer token:
