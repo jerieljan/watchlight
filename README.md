@@ -124,10 +124,23 @@ review the Watchlight request with `openclaw devices list` and approve that requ
 stores its own signing key and device token under `modules/openclaw/` beside the selected config.
 Remove the bootstrap variable for subsequent launches.
 
-The paired operator device requests `operator.read`. This grants general gateway read access.
-Watchlight subscribes to roster changes with message bodies disabled and reads the visible active
-session count. A positive count selects yellow roll at the same priority as T3 work. A tie keeps the
-current signal. Idle or disconnected OpenClaw withdraws its signal and contributes no power claim.
+The default pairing uses `operator.read`. Watchlight reads session metadata with message bodies
+disabled. Running work rolls yellow. The roll slows when all watched work is queued or paused. An
+observed top-level run that succeeds plays the completion cue once and fades. Other active work then
+resumes. A failed or timed-out top-level run shows ember until the session starts work again or the
+failure clears. An OpenClaw completion has no unread reminder. OpenClaw contributes no power claim.
+Disconnects withdraw its signals, and reconnects start fresh.
+
+Two optional settings in `config.jsonc` enable amber attention cues:
+
+- `"openclawJobs": ["<job-id>"]` watches selected automations. An enabled job signals while its last
+  meaningful result is `blocked` or `needs_attention`. A quiet check preserves that result. A later
+  `progress` or `done` clears it.
+- `"openclawApprovals": true` watches visible execution and plugin approvals. Pair the separate
+  identity under `modules/openclaw/approvals/` using the first-pairing steps above. OpenClaw
+  requires `operator.approvals` in addition to `operator.read`. This permission can also resolve
+  approvals. Watchlight only lists them, checks every three seconds, and drops expired requests.
+  Turning the setting off selects the original read-only identity.
 
 ### Check the connection first
 

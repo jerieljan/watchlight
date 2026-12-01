@@ -396,3 +396,15 @@ rejected session-only reads from a paired device without a verified profile. It 
 connection. The SDK is pinned to the installed release. See the upstream
 [client guide](https://docs.openclaw.ai/gateway/clients) and
 [scope reference](https://docs.openclaw.ai/gateway/operator-scopes).
+
+## OpenClaw cue metadata on 2026.11.12
+
+The installed Gateway session row implementation exposes direct run status, active run IDs, parent
+and child metadata and paused subagent state in compact roster reads. The installed automation
+handler returns `state.lastMeaningfulResult.outcome` from `cron.get`. The runner preserves that
+result across quiet checks. Both approval list handlers return arrays of pending requests with
+expiry timestamps. The server uses client delivery capabilities when deciding which clients can
+receive approvals. Watchlight leaves those capabilities empty. See the
+[gateway roster contract](https://docs.openclaw.ai/gateway/protocol/rpc-bootstrap-and-events),
+[automation result semantics](https://docs.openclaw.ai/automation/cron-jobs/payloads), and
+[approval methods](https://docs.openclaw.ai/gateway/protocol/rpc-devices-nodes-and-approvals).

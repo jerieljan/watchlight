@@ -4,7 +4,7 @@ import { options } from "./config";
 import { loadPrograms } from "./animations";
 import { resolveDisplays } from "./devices";
 import { signals } from "./modules/t3/manifest";
-import { working } from "./modules/openclaw/manifest";
+import { signals as openclawSignals } from "./modules/openclaw/manifest";
 
 import { hasPrivateIdentity } from "./modules/openclaw/identity";
 
@@ -34,7 +34,7 @@ export function doctor(args: string[]) {
       yield* Effect.try({
         try: () =>
           console.log(
-            hasPrivateIdentity(openclaw)
+            hasPrivateIdentity(openclaw.directory)
               ? "OpenClaw identity files present with private permissions."
               : "OpenClaw identity or token missing. First launch may require pairing.",
           ),
@@ -58,7 +58,7 @@ export function doctor(args: string[]) {
     const displays = yield* resolveDisplays(config);
     const manifest = [
       ...(config.modules.t3 ? Object.values(signals) : []),
-      ...(config.modules.openclaw ? [working] : []),
+      ...(config.modules.openclaw ? Object.values(openclawSignals) : []),
     ];
     for (const display of displays) {
       console.log(

@@ -4,14 +4,19 @@ import {
   type GatewayBrowserDeviceAuthPlan,
 } from "@openclaw/gateway-client/browser";
 import { Effect } from "effect";
-import type { Observation, Source } from "../../hub";
-import { deviceCredentials, scope } from "./identity";
+import type { Hub, Observation, Source } from "../../hub";
+import { deviceCredentials, sameScopes, scope } from "./identity";
 
-import { working } from "./manifest";
+import { signals } from "./manifest";
+import { Roster, type Page } from "./roster";
+import { readJobs, readApprovals } from "./attention";
+import type { Options } from "../../config";
 
 const listParams = {
-  activeOnly: true,
-  limit: 1,
+  rowMode: "compact",
+  includeGlobal: true,
+  includeUnknown: true,
+  limit: 100,
   includeLastMessage: false,
   includeDerivedTitles: false,
 };
@@ -26,33 +31,80 @@ const identity = {
 export function openclawObservation(
   health: string,
   active: number | undefined,
+  { waiting = 0, failed = 0, jobs = 0, approvals = 0, unavailable = 0 } = {},
 ): Observation {
   return {
-    signals: active ? [working] : [],
-    summary:
-      active === undefined ? health : `${health}, ${active} active session(s)`,
-    details: { health, activeSessions: active },
+    signals: [
+      ...(jobs || approvals ? [signals.attention] : []),
+      ...(failed ? [signals.failed] : []),
+      ...(active
+        ? [active === waiting ? signals.waiting : signals.working]
+        : []),
+    ],
+    summary: [
+      health,
+      ...(active === undefined ? [] : [`${active} active session(s)`]),
+      ...(waiting ? [`${waiting} waiting`] : []),
+      ...(failed ? [`${failed} failed`] : []),
+      ...(jobs ? [`${jobs} automation alert(s)`] : []),
+      ...(approvals ? [`${approvals} pending approval(s)`] : []),
+      ...(unavailable ? [`${unavailable} attention checks unavailable`] : []),
+    ].join(", "),
+    details: {
+      health,
+      activeSessions: active,
+      waiting,
+      failed,
+      jobs,
+      approvals,
+      unavailable,
+    },
   };
 }
 
-export function openclawSource(directory: string, port = 18789): Source {
+export function openclawSource(
+  config: NonNullable<Options["modules"]["openclaw"]>,
+  hub: Hub,
+  port = 18789,
+): Source {
   let health = "connecting";
   let active: number | undefined;
+  let waiting = 0,
+    failed = 0;
+  let jobs = { count: 0, unavailable: 0 };
+  let approvals: Awaited<ReturnType<typeof readApprovals>> = {
+    expires: [],
+    unavailable: 0,
+  };
+  const scopes = config.approvals ? [scope, "operator.approvals"] : [scope];
   return {
     id: "openclaw",
-    manifest: { working },
-    observe: () => openclawObservation(health, active),
+    manifest: signals,
+    observe: () =>
+      openclawObservation(health, active, {
+        waiting,
+        failed,
+        jobs: jobs.count,
+        approvals: approvals.expires.filter((expiry) => expiry > Date.now())
+          .length,
+        unavailable: approvals.unavailable + jobs.unavailable,
+      }),
     run: (changed) =>
       Effect.callback<void>((_resume) => {
+        let roster = new Roster();
         const set = (status: string, count?: number) => {
-          if (health === status && active === count) return;
+          if (status !== "live") {
+            roster = new Roster();
+            waiting = failed = 0;
+            hub.cancel(signals.completed);
+          }
           health = status;
           active = count;
           changed();
         };
         let credentials: ReturnType<typeof deviceCredentials>;
         try {
-          credentials = deviceCredentials(directory);
+          credentials = deviceCredentials(config.directory, scopes);
         } catch {
           set("credential-error");
           console.error(
@@ -66,8 +118,55 @@ export function openclawSource(directory: string, port = 18789): Source {
           dirty = false;
         let retry: ReturnType<typeof setTimeout> | undefined;
         let subscribed = false;
+        // Coalesce invalidations while each independent gateway read is in flight.
+        function reader<T>(
+          enabled: boolean,
+          read: () => Promise<T>,
+          publish: (value: T) => void,
+        ) {
+          let readingGeneration = -1;
+          let pending = false;
+          return async () => {
+            if (!enabled || !ready) return;
+            pending = true;
+            const stamp = generation;
+            if (readingGeneration === stamp) return;
+            readingGeneration = stamp;
+            try {
+              while (pending && generation === stamp) {
+                pending = false;
+                const value = await read();
+                if (generation !== stamp) return;
+                publish(value);
+                changed();
+              }
+            } finally {
+              if (generation === stamp) readingGeneration = -1;
+            }
+          };
+        }
+        const request = <T>(method: string, params: Record<string, unknown>) =>
+          client.request<T>(method, params);
+        const refreshJobs = reader(
+          !!config.jobs.length,
+          () => readJobs(request, config.jobs),
+          (value) => {
+            jobs = value;
+          },
+        );
+        const refreshApprovals = reader(
+          config.approvals,
+          () => readApprovals(request),
+          (value) => {
+            approvals = value;
+          },
+        );
         const reset = () => {
           generation++;
+          jobs = { count: 0, unavailable: 0 };
+          approvals = { expires: [], unavailable: 0 };
+          roster = new Roster();
+          hub.cancel(signals.completed);
           ready = false;
           busy = false;
           dirty = false;
@@ -82,11 +181,11 @@ export function openclawSource(directory: string, port = 18789): Source {
           try {
             while (dirty && stamp === generation) {
               dirty = false;
-              let list: { totalCount: number };
+              let list: Page;
               if (!subscribed) {
                 const reply = await client.request<{
                   subscribed: boolean;
-                  list: { totalCount: number };
+                  list: Page;
                 }>("sessions.subscribe", {
                   ...listParams,
                   includeMessageBodies: false,
@@ -100,12 +199,30 @@ export function openclawSource(directory: string, port = 18789): Source {
                 list = await client.request("sessions.list", listParams);
               }
               if (stamp !== generation) return;
-              if (
-                !Number.isSafeInteger(list?.totalCount) ||
-                list.totalCount < 0
-              )
-                throw new Error("Invalid active count");
-              set("live", list.totalCount);
+              const rows = [...list.sessions];
+              let offset = 0;
+              while (list.hasMore) {
+                if (
+                  typeof list.nextOffset !== "number" ||
+                  !Number.isSafeInteger(list.nextOffset) ||
+                  list.nextOffset <= offset
+                )
+                  throw new Error("Invalid session page");
+                offset = list.nextOffset;
+                list = await client.request("sessions.list", {
+                  ...listParams,
+                  offset,
+                });
+                if (stamp !== generation) return;
+                rows.push(...list.sessions);
+              }
+              const state = roster.update(rows);
+              waiting = state.waiting;
+              failed = state.failed;
+              if (failed) hub.cancel(signals.completed);
+              else if (state.completed)
+                hub.trigger(signals.completed, performance.now());
+              set("live", state.running + waiting);
             }
           } catch (error) {
             if (stamp === generation) {
@@ -116,6 +233,7 @@ export function openclawSource(directory: string, port = 18789): Source {
                 const needsProfile = error.message.includes(
                   "verified user profile",
                 );
+                reset();
                 set(needsProfile ? "profile-required" : "permission-error");
                 console.error(
                   needsProfile
@@ -158,7 +276,7 @@ export function openclawSource(directory: string, port = 18789): Source {
             credentials.auth.buildPlan({
               client: identity,
               role: "operator",
-              defaultScopes: [scope],
+              defaultScopes: scopes,
               nonce,
               challengeTs: challengeTs ?? null,
               ...(bootstrapToken ? { token: bootstrapToken } : {}),
@@ -171,7 +289,7 @@ export function openclawSource(directory: string, port = 18789): Source {
             scopes: plan.scopes,
             auth: plan.auth,
             device: plan.device,
-            caps: [],
+            caps: ["roster-message-bodies-optional"],
           }),
           resolveClose: () => ({ retry: true, notify: true }),
           onConnectFailure: (error) => {
@@ -184,10 +302,7 @@ export function openclawSource(directory: string, port = 18789): Source {
           onConnectHello: async (hello, context) => {
             context.assertCurrent();
             reset();
-            if (
-              hello.auth?.scopes?.length !== 1 ||
-              hello.auth.scopes[0] !== scope
-            ) {
+            if (!sameScopes(hello.auth?.scopes ?? [], scopes)) {
               set("permission-error");
               client.stop();
               return;
@@ -198,6 +313,8 @@ export function openclawSource(directory: string, port = 18789): Source {
           },
           onHello: () => {
             ready = true;
+            void refreshJobs();
+            void refreshApprovals();
             void refresh();
           },
           onClose: () => {
@@ -211,11 +328,26 @@ export function openclawSource(directory: string, port = 18789): Source {
               set("disconnected");
           },
           onEvent: (event) => {
+            if (
+              event.event === "cron" ||
+              event.event === "cron.inventory.changed"
+            )
+              void refreshJobs();
+            if (
+              /^(exec|plugin)\.approval\.(requested|resolved)$/.test(
+                event.event,
+              )
+            )
+              void refreshApprovals();
             if (event.event === "sessions.changed") void refresh();
           },
           onGap: () => {
             if (ready) {
+              reset();
+              ready = true;
               set("synchronizing");
+              void refreshJobs();
+              void refreshApprovals();
               void refresh();
             }
           },
@@ -243,10 +375,20 @@ export function openclawSource(directory: string, port = 18789): Source {
           }
         }
         const reconcile = setInterval(() => {
-          if (ready) void refresh();
+          if (ready) {
+            void refreshJobs();
+            void refreshApprovals();
+            void refresh();
+          }
         }, 30_000);
+        // OpenClaw uses approval delivery capabilities to identify clients that can answer.
+        // Poll the pending lists so a display never becomes an approval destination.
+        const approvalPoll = config.approvals
+          ? setInterval(() => void refreshApprovals(), 3000)
+          : undefined;
         client.start();
         return Effect.sync(() => {
+          clearInterval(approvalPoll);
           clearInterval(reconcile);
           reset();
           client.stop();

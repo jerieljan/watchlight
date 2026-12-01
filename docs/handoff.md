@@ -1,5 +1,14 @@
 # Handoff
 
+## OpenClaw display cues — 2026-12-02
+
+Implemented [ADR-0020](adr/0020-openclaw-cues.md). A simulated gateway exercised pagination, queued
+and paused work, concurrent work, completion and fade selection, timeout and retry, job attention,
+approval polling and expiry, T3 priority, gaps and reconnects. Sidepulse accepted dry runs for both
+slow yellow programs. The user confirmed ordinary running work displays as expected. Queued, paused
+and other complex scenarios still need live verification. Job IDs and approval monitoring remain
+opt-in.
+
 ## T3 unread completion display — 2026-12-01
 
 The local read-only T3 stream supplies the visit and completion times needed to detect an unread

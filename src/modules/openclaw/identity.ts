@@ -38,6 +38,16 @@ function privateEntry(path: string, directory = false) {
   return entry;
 }
 
+export function sameScopes(
+  actual: readonly string[],
+  expected: readonly string[],
+) {
+  return (
+    actual.length === expected.length &&
+    expected.every((scope) => actual.includes(scope))
+  );
+}
+
 export function hasPrivateIdentity(directory: string) {
   privateEntry(directory, true);
   const key = privateEntry(join(directory, keyName));
@@ -45,7 +55,7 @@ export function hasPrivateIdentity(directory: string) {
   return Boolean(key && token);
 }
 
-export function deviceCredentials(directory: string) {
+export function deviceCredentials(directory: string, expectedScopes: string[]) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   privateEntry(directory, true);
   function read(name: string) {
@@ -75,10 +85,10 @@ export function deviceCredentials(directory: string) {
   const tokenStore: GatewayBrowserDeviceTokenStore = {
     load: () => {
       const token = read(tokenName);
-      return token ? { token, scopes: [scope] } : null;
+      return token ? { token, scopes: expectedScopes } : null;
     },
     store: ({ token, role, scopes }) => {
-      if (role !== "operator" || scopes.length !== 1 || scopes[0] !== scope)
+      if (role !== "operator" || !sameScopes(scopes, expectedScopes))
         throw new Error("Unexpected OpenClaw permissions");
 
       const tmp = `${tokenPath}.${randomUUID()}`;

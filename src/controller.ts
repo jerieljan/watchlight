@@ -81,7 +81,7 @@ export async function runController(config: ResolvedOptions) {
         ? [t3Source(config.modules.t3, hub)]
         : [];
       if (config.modules.openclaw)
-        sources.push(openclawSource(config.modules.openclaw));
+        sources.push(openclawSource(config.modules.openclaw, hub));
       logStartup(
         config,
         sources.map((source) => source.id),

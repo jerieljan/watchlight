@@ -29,7 +29,9 @@ the hub and its source modules in this repository. T3 Code is the first source. 
 the local gateway. Health checks are planned. The hub owns Sidepulse output. The T3-specific scope
 below describes the existing integration. The first built-in module and its playback rules are
 implemented as recorded in [ADR-0014](adr/0014-module-boundary.md). User priority overrides and
-health checks are future work. See [ADR-0015](adr/0015-openclaw.md) for OpenClaw.
+health checks are future work. OpenClaw uses the local gateway described in
+[ADR-0015](adr/0015-openclaw.md). [ADR-0020](adr/0020-openclaw-cues.md) sets the display rules for
+OpenClaw work, waits, completion, failures, automation attention and approvals.
 
 ## Separate connection configuration — accepted 2026-11-17
 

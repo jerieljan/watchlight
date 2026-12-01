@@ -56,6 +56,9 @@ change to the existing local and remote patterns.
 [ADR-0019: Hold purple for unread completions](0019-unread-completions.md) updates the final
 completion and idle behavior from ADR-0008.
 
+[ADR-0020: Show OpenClaw run outcomes and requests for attention](0020-openclaw-cues.md) extends the
+OpenClaw observer and keeps unread reminders specific to T3.
+
 ## Superseded choices
 
 These are preserved in the relevant record's alternatives and consequences, not current defaults.

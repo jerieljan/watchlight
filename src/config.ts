@@ -15,7 +15,10 @@ export const bundledAnimations = fileURLToPath(
   new URL("../assets/animations/", import.meta.url),
 );
 export interface Options extends BrightnessOptions {
-  modules: { t3?: EnvironmentOptions[]; openclaw?: string };
+  modules: {
+    t3?: EnvironmentOptions[];
+    openclaw?: { directory: string; approvals: boolean; jobs: string[] };
+  };
   ledCount: 2 | 8 | undefined;
   duration: number | undefined;
   liveAnimations: boolean;
@@ -111,6 +114,8 @@ export function options(
     "brightnessSchedule",
     "serversFile",
     "modules",
+    "openclawApprovals",
+    "openclawJobs",
   ]);
   for (const key of Object.keys(saved))
     if (!allowed.has(key))
@@ -161,6 +166,14 @@ export function options(
     throw new Error(
       "modules must list unique built-in module IDs (t3, openclaw)",
     );
+  const approvals = boolean("openclawApprovals", saved);
+  const jobs: unknown = saved.openclawJobs ?? [];
+  if (
+    !Array.isArray(jobs) ||
+    jobs.some((id) => typeof id !== "string" || !id.trim()) ||
+    new Set(jobs).size !== jobs.length
+  )
+    throw new Error("openclawJobs must list unique job IDs");
   const enabledModules = modules.includes("t3")
     ? {
         t3: loadEnvironments(
@@ -178,7 +191,17 @@ export function options(
     modules: {
       ...enabledModules,
       ...(modules.includes("openclaw")
-        ? { openclaw: join(dirname(path), "modules/openclaw") }
+        ? {
+            openclaw: {
+              directory: join(
+                dirname(path),
+                "modules/openclaw",
+                approvals ? "approvals" : "",
+              ),
+              approvals,
+              jobs,
+            },
+          }
         : {}),
     },
     ledCount,
