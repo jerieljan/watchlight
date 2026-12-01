@@ -1,5 +1,14 @@
 # Handoff
 
+## Architecture diagram — 2026-12-02
+
+The [editable tldraw diagram](Watchlight%20architecture.tldraw) covers the system context,
+Watchlight core, T3 Code, and OpenClaw. Its fifth page, **Event lifecycle**, follows an OpenClaw
+completion while a local T3 thread is working. It shows display priority, write deduplication,
+playback timing, interruption, and the independent power report. The sixth page, **Animations**,
+lists all 15 bundled patterns, their triggers, and their appearance on Pro and Dot. The descriptions
+follow the LED programs and module manifests.
+
 ## OpenClaw display cues — 2026-12-02
 
 Implemented [ADR-0020](adr/0020-openclaw-cues.md). A simulated gateway exercised pagination, queued

@@ -3,9 +3,12 @@
 Watchlight shows [T3 Code](https://github.com/pingdotgg/t3code) activity on a dedicated
 [Sidepulse](https://github.com/inteliwear/sidepulse) display. One Mac can observe local and remote
 T3 environments, signal when work needs attention or finishes, and stay awake while work continues.
-An optional OpenClaw module shows active sessions on the local gateway with a yellow roll.
+An optional OpenClaw module shows work, completion, failure and requests for attention from the
+local gateway.
 
-Built with TypeScript, Effect, and Bun.
+Built with TypeScript, Effect, and Bun. The
+[editable architecture diagram](docs/Watchlight%20architecture.tldraw) shows how the core connects
+both modules to Sidepulse.
 
 The controller reads T3's environment status streams and uses the installed Sidepulse CLI for LED
 output and one combined sleep-prevention report. Remote environments need no extra monitoring
