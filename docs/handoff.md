@@ -1,5 +1,14 @@
 # Handoff
 
+## Readable output and memory-only history
+
+Restart the foreground controller once to use the new output. Use `watchlight --json` for the
+existing JSON Lines format. From another terminal, `watchlight logs` returns the last 100 changes
+and `watchlight status` reads the current worker state. Both use the private reader described in
+[ADR-0017](adr/0017-in-memory-logs.md). This replaces the periodic status snapshots below. Isolated
+linked-CLI checks covered both output modes, status and logs during idle, unchanged runtime file
+timestamps, and cleanup after shutdown.
+
 ## Operator commands — 2026-12-01
 
 The linked CLI now provides `status`, `doctor`, `check-recovery`, and `recover`. The user confirmed

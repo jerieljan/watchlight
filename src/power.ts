@@ -19,6 +19,10 @@ export function nextPowerReport(
 }
 
 export class PowerOutput {
+  constructor(
+    private readonly json = false,
+    private readonly record?: (message: string) => void,
+  ) {}
   private previous: ReportState | undefined;
   private lastSent = -Infinity;
   private acceptedAt: string | undefined;
@@ -43,17 +47,27 @@ export class PowerOutput {
         catch: () =>
           new Error("Sidepulse did not acknowledge the power report"),
       });
+      const changed = self.previous !== state;
       self.previous = state;
       self.lastSent = now;
       self.acceptedAt = new Date().toISOString();
-      console.log(
-        JSON.stringify({
-          type: "power-report",
-          timestamp: self.acceptedAt,
-          state,
-          acknowledged: true,
-        }),
-      );
+      if (changed) {
+        const message =
+          state === "clear"
+            ? `Sidepulse cleared Watchlight's ${powerScope} power claim.`
+            : `Sidepulse acknowledged power: ${state}`;
+        self.record?.(message);
+        if (!self.json) console.log(self.acceptedAt, message);
+      }
+      if (self.json)
+        console.log(
+          JSON.stringify({
+            type: "power-report",
+            timestamp: self.acceptedAt,
+            state,
+            acknowledged: true,
+          }),
+        );
     });
   }
 

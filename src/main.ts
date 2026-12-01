@@ -9,6 +9,7 @@ import { cleanup, lockController } from "./lifecycle";
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
   console.log(`Usage: watchlight [--config path] [options]
+       watchlight logs            Show recent changes from this controller run
        watchlight status          Show the running controller's display and power decisions
        watchlight doctor [options] Check configuration, devices and assets without writing outputs
        watchlight check-recovery  Simulate a T3 outage and reconnect with OpenClaw active
@@ -26,6 +27,7 @@ Flags override environment variables, which override saved configuration.
 --duration <seconds>    Stop automatically; otherwise Ctrl-C to stop
 --live-animations       Write LEDs (automatic selection prefers Pro, then Dot)
 --live-power            Send our aggregate sleep-prevention signal
+--json                  Print the controller's original JSON Lines stream
 --console-only          Disable both live outputs, including saved settings
 --device <selector> --led-count 2|8 --animation-dir <directory>
 Configure devices: ["<selector>", "<selector>"] to drive both displays.

@@ -4,6 +4,8 @@ Accepted 2026-12-01. Watchlight needs to explain which source owns a display whi
 can still keep the Mac awake. An operator also needs to diagnose setup and clear stale power after a
 crash.
 
+[ADR-0017](0017-in-memory-logs.md) supersedes the snapshot storage described below.
+
 The worker publishes the hub's ranked display signals, source summaries, brightness, accepted LED
 writes, and the last acknowledged power report in a private snapshot inside the controller lock. It
 replaces the file atomically on changes and refreshes it every five seconds during monitoring.

@@ -20,6 +20,7 @@ export interface Options extends BrightnessOptions {
   duration: number | undefined;
   liveAnimations: boolean;
   livePower: boolean;
+  json: boolean;
   device: string | undefined;
   devices: string[] | undefined;
   animationDir: string;
@@ -39,6 +40,7 @@ export function options(
     "--animation-dir": "animationDir",
   };
   const switches: Record<string, string> = {
+    "--json": "json",
     "--local-session": "localSession",
     "--live-power": "livePower",
     "--live-animations": "liveAnimations",
@@ -182,6 +184,7 @@ export function options(
     ledCount,
     duration,
     liveAnimations: boolean("liveAnimations", config),
+    json: flags.json === true,
     livePower: boolean("livePower", config),
     device: string("device", config),
     devices: devices as string[] | undefined,

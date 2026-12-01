@@ -52,6 +52,7 @@ export class AnimationOutput {
   private constructor(
     readonly device: string,
     readonly programs: Map<string, string>,
+    private readonly record?: (message: string) => void,
   ) {}
 
   static open(
@@ -59,6 +60,7 @@ export class AnimationOutput {
     directory: string,
     ledCount: 2 | 8,
     signals: readonly Signal[] = [],
+    record?: (message: string) => void,
   ) {
     return Effect.gen(function* () {
       const listing = yield* command(["list", "--json"]);
@@ -75,7 +77,7 @@ export class AnimationOutput {
             : new Error("Cannot validate Sidepulse device"),
       });
       const programs = yield* loadPrograms(directory, ledCount, signals);
-      return new AnimationOutput(device, programs);
+      return new AnimationOutput(device, programs, record);
     });
   }
 
@@ -111,9 +113,9 @@ export class AnimationOutput {
       ).pipe(Effect.uninterruptible);
       self.previous = animation;
       self.previousBrightness = brightness;
-      console.error(
-        `${new Date().toISOString()} LED write accepted: ${animation} (${self.device}, ${brightness}%)`,
-      );
+      const message = `LED write accepted: ${animation} (${self.device}, ${brightness}%)`;
+      self.record?.(message);
+      console.error(`${new Date().toISOString()} ${message}`);
       return true;
     });
   }

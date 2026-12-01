@@ -137,14 +137,15 @@ The example enables live LEDs and power reporting. Override both for the first r
 watchlight --console-only --duration 30
 ```
 
-This connects to T3 and prints JSON lines without writing LEDs or sending power reports. Look for
-synchronized environment summaries and activity changes as T3 work starts or finishes. Only one
-controller can run at a time, including console-only checks; stop an existing controller before
+This connects to T3 and prints timestamped changes without writing LEDs or sending power reports.
+Look for synchronized environment summaries and activity changes as T3 work starts or finishes. Only
+one controller can run at a time, including console-only checks; stop an existing controller before
 starting another.
 
-Intent logs contain a `displays` array with per-display animation files. Console-only mode skips
-device discovery and shows both model variants when no LED count is specified; these are previews,
-not a claim that both devices are connected. Live logs show resolved targets.
+With `watchlight --json`, each intent record contains a `displays` array with per-display animation
+files. Console-only mode skips device discovery and shows both model variants when no LED count is
+specified; these are previews, not a claim that both devices are connected. Live logs show resolved
+targets.
 
 ### Enable hardware output
 
@@ -328,19 +329,20 @@ at their original level before the next animation uses the new level (up to abou
 This avoids replaying completion or extending its deadline. Console display intents include the
 requested brightness; accepted-write logs show the level sent. Restart after editing the config.
 
-| Option                        | Purpose                           |
-| ----------------------------- | --------------------------------- |
-| `--config <path>`             | Use another config file           |
-| `--console-only`              | Disable LEDs and power reports    |
-| `--live-animations`           | Enable LEDs                       |
-| `--live-power`                | Enable power reports              |
-| `--device <selector>`         | Select the device                 |
-| `--led-count 2\|8`            | Validate a single device's count  |
-| `--animation-dir <directory>` | Load custom animations            |
-| `--duration <seconds>`        | Stop after 1–86400 seconds        |
-| `--url <origin>`              | Override one environment's origin |
-| `--local-session`             | Use a temporary local credential  |
-| `--help`                      | Show CLI usage                    |
+| Option                        | Purpose                                         |
+| ----------------------------- | ----------------------------------------------- |
+| `--config <path>`             | Use another config file                         |
+| `--json`                      | Print the original JSON Lines controller output |
+| `--console-only`              | Disable LEDs and power reports                  |
+| `--live-animations`           | Enable LEDs                                     |
+| `--live-power`                | Enable power reports                            |
+| `--device <selector>`         | Select the device                               |
+| `--led-count 2\|8`            | Validate a single device's count                |
+| `--animation-dir <directory>` | Load custom animations                          |
+| `--duration <seconds>`        | Stop after 1–86400 seconds                      |
+| `--url <origin>`              | Override one environment's origin               |
+| `--local-session`             | Use a temporary local credential                |
+| `--help`                      | Show CLI usage                                  |
 
 `T3_URL`, `T3_TOKEN`, `--url`, and `--local-session` apply only when exactly one environment is
 configured. Ambiguous multi-environment connection overrides are rejected. Output and duration
@@ -362,16 +364,19 @@ Run these commands in a second terminal while Watchlight runs in the foreground 
 
 | Command                     | What it tells you                                                                                                                      |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `watchlight logs`           | The last 100 changes from this run, oldest first.                                                                                      |
 | `watchlight status`         | The selected animation for each display, competing signals, requested brightness, accepted writes, source health, and power decisions. |
 | `watchlight doctor`         | Which configuration files Watchlight selects, whether private permissions pass, and which configured displays and assets it can read.  |
 | `watchlight check-recovery` | Whether the activity and power rules handle a simulated T3 outage and reconnect while OpenClaw stays active.                           |
 
-`status` reads the worker's private snapshot under the controller lock. Use the controller's
-`XDG_CONFIG_HOME` even when it started with a custom `--config`. If your tmux controller predates
-this command, restart it once to begin publishing status. The report distinguishes selected output
-from the last write Sidepulse accepted. In console mode the display rows are previews. The power
-report covers Watchlight's own request. A stopped worker or stale snapshot returns a diagnostic and
-a nonzero exit code.
+`watchlight logs` reads the running worker's memory and exits. It includes source, display,
+brightness, and power changes, plus accepted LED writes. Pings and identical power refreshes do not
+add entries. Each worker starts with an empty history and discards it on exit.
+
+Both `logs` and `status` use a read-only local connection. Use the same `XDG_CONFIG_HOME` as the
+controller. Watchlight writes private connection details once at startup. Log entries and status
+updates stay in memory, including during idle periods. Restart an older tmux controller once to
+enable this behavior. The status command can still read an older worker's existing snapshot.
 
 `doctor` reads settings from disk, so supply the same start options to inspect a custom setup, for
 example `watchlight doctor --config ./config.jsonc`. Device discovery and asset checks run when LED
@@ -384,11 +389,12 @@ check the thirty-second deadline, the planned clear report, recovery during acti
 recovery after a completion that happened offline. Each line shows the expected outcome after it
 passes. A mismatch exits with an error.
 
-Output uses JSON lines for combined plans, environment health/activity counts, and acknowledged
-power reports. UTC timestamps help match intent and accepted writes to observations. Diagnostics go
-to standard error. Tokens, connection URLs, titles, and conversation content are not logged. T3
-shell responses can contain conversation previews; the decoder discards unrelated fields, so
-read-only access is broader than status-only access.
+By default, stdout shows activity changes as text. Use `watchlight --json` for the original JSON
+Lines stream of intents, acknowledged power reports (including refreshes), and shutdown. UTC
+timestamps help match intent and accepted writes to observations. Diagnostics go to standard error.
+Tokens, connection URLs, titles, and conversation content are not logged. T3 shell responses can
+contain conversation previews; the decoder discards unrelated fields, so read-only access is broader
+than status-only access.
 
 - **Purple display:** inspect environment health diagnostics. Check credentials, reachability, and
   installed-version compatibility. Counts for unavailable environments are cached, not confirmed

@@ -8,6 +8,12 @@ known limits.
 See the [ADR registry](adr/README.md) for decision rationale, and superseded choices. This document
 retains the detailed behavior and historical MVP context.
 
+## Foreground output and history
+
+Use short, timestamped change messages for people and `--json` for the existing machine-readable
+stream. Keep the latest status and a bounded history of changes in the worker's memory. See
+[ADR-0017](adr/0017-in-memory-logs.md).
+
 ## Operator commands — accepted 2026-12-01
 
 The linked CLI provides `status` for the current worker, `doctor` for the next launch configuration,

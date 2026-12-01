@@ -8,7 +8,7 @@ import { t3Source } from "./modules/t3";
 import { animationFile, ConsoleOutput } from "./output";
 import { logStartup } from "./startup";
 import { PowerOutput } from "./power";
-import { StatusPublisher, explainSelection } from "./status";
+import { LiveReports, explainSelection } from "./status";
 
 export async function runController(config: ResolvedOptions) {
   const stop = Effect.callback<void>((resume) => {
@@ -36,9 +36,32 @@ export async function runController(config: ResolvedOptions) {
 
   const program = Effect.scoped(
     Effect.gen(function* () {
+      const status = new LiveReports();
+      const record = (message: string) => status.record(message);
+      yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          try {
+            return status.listen();
+          } catch {
+            console.error("Cannot open the local reader for status and logs.");
+            return undefined;
+          }
+        }),
+        (stopReader) =>
+          Effect.promise(async () => {
+            await stopReader?.();
+          }),
+      );
+      record("Controller started.");
       const output = yield* Effect.acquireRelease(
         Effect.sync(
-          () => new ConsoleOutput(config.liveAnimations, config.livePower),
+          () =>
+            new ConsoleOutput(
+              config.liveAnimations,
+              config.livePower,
+              config.json,
+              record,
+            ),
         ),
         (writer) => Effect.sync(() => writer.close()),
       );
@@ -65,7 +88,7 @@ export async function runController(config: ResolvedOptions) {
       );
       const power = config.livePower
         ? yield* Effect.acquireRelease(
-            Effect.sync(() => new PowerOutput()),
+            Effect.sync(() => new PowerOutput(config.json, record)),
             (writer) =>
               writer.close().pipe(
                 Effect.match({
@@ -89,6 +112,7 @@ export async function runController(config: ResolvedOptions) {
               config.animationDir,
               display.ledCount,
               sources.flatMap((source) => Object.values(source.manifest)),
+              record,
             ),
             (writer) =>
               writer.write("immediate-off").pipe(
@@ -104,17 +128,12 @@ export async function runController(config: ResolvedOptions) {
               ),
           ).pipe(Effect.map((writer) => ({ ...display, writer }))),
       );
-      const status = yield* Effect.acquireRelease(
-        Effect.sync(() => new StatusPublisher()),
-        (publisher) =>
-          Effect.sync(() =>
-            publisher.publish(
-              "Stopping the worker and cleaning up enabled outputs.",
-            ),
+      yield* Effect.acquireRelease(Effect.void, () =>
+        Effect.sync(() =>
+          status.publish(
+            "Stopping the worker and cleaning up enabled outputs.",
           ),
-      );
-      status.publish(
-        "Starting the controller. Display monitoring begins after startup playback.",
+        ),
       );
       yield* Effect.forEach(
         animations,
@@ -177,6 +196,10 @@ export async function runController(config: ResolvedOptions) {
             animation: displays[0]?.animation,
           },
           displays,
+          sources.map(
+            (source, index) =>
+              `${source.id}: ${(observations[index]?.summary ?? "unavailable").replace(/\s*\n\s*/g, ", ")}`,
+          ),
         );
         sources.forEach((source, index) => {
           const observation = observations[index];

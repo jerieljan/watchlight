@@ -104,7 +104,9 @@ export function lockController() {
 
 export function cleanup(config: ResolvedOptions) {
   // Power release is attempted even when the device has been unplugged.
-  const power = config.livePower ? new PowerOutput().close() : Effect.void;
+  const power = config.livePower
+    ? new PowerOutput(config.json).close()
+    : Effect.void;
   const attempt = <A>(effect: Effect.Effect<A, Error>, message: string) =>
     effect.pipe(
       Effect.match({

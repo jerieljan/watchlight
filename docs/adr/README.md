@@ -47,6 +47,9 @@ permissions, activity signals, and display ownership.
 records current-state reporting, read-only setup checks, offline recovery checks, and guarded power
 cleanup.
 
+[ADR-0017: Keep activity history in memory](0017-in-memory-logs.md) supersedes the periodic
+status-file writes in ADR-0016.
+
 ## Superseded choices
 
 These are preserved in the relevant record's alternatives and consequences, not current defaults.
