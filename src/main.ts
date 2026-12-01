@@ -6,8 +6,13 @@ import { prepareT3 } from "./modules/t3/credentials";
 import { resolveDisplays, type ResolvedOptions } from "./devices";
 import { cleanup, lockController } from "./lifecycle";
 
-if (process.argv.includes("--help")) {
+const args = process.argv.slice(2);
+if (args.includes("--help")) {
   console.log(`Usage: watchlight [--config path] [options]
+       watchlight status          Show the running controller's display and power decisions
+       watchlight doctor [options] Check configuration, devices and assets without writing outputs
+       watchlight check-recovery  Simulate a T3 outage and reconnect with OpenClaw active
+       watchlight recover         Clear Watchlight's power scope while the controller is stopped
 Reads ~/.config/watchlight/config.jsonc (or XDG_CONFIG_HOME).
 Built-in modules: t3 (default) and openclaw (opt-in).
 T3 reads modules/t3/servers.jsonc or the existing sibling servers.jsonc.
@@ -44,10 +49,10 @@ are used by default. No service is installed and no settings are changed.`);
     process.once("SIGTERM", end);
     return Effect.sync(cleanup);
   });
-  const program = Effect.scoped(
+  const launch = Effect.scoped(
     Effect.gen(function* () {
       const parsed = yield* Effect.try({
-        try: () => options(process.argv.slice(2)),
+        try: () => options(args),
         catch: (e) =>
           e instanceof Error ? e : new Error("Invalid configuration"),
       });
@@ -120,6 +125,11 @@ are used by default. No service is installed and no settings are changed.`);
         );
     }),
   );
+  const name = args[0];
+  const program =
+    name && !name.startsWith("-")
+      ? (await import("./commands")).command(name, args.slice(1))
+      : launch;
   const result = await Effect.runPromiseExit(Effect.raceFirst(stop, program));
   if (result._tag === "Failure") {
     const failure = Cause.findErrorOption(result.cause);

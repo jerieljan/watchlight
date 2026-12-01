@@ -220,7 +220,17 @@ export class AggregateState {
           )
         ? "synchronizing"
         : "live";
-    const base = { power, details: { health, activeThreads, environments } };
+    const summary = environments
+      .map(
+        (env) =>
+          `${env.id} (${env.local ? "local" : "remote"}) ${env.health}, ${env.activeThreads} active${env.confirmed ? "" : " (unconfirmed)"}, power ${env.power}`,
+      )
+      .join("\n    ");
+    const base = {
+      power,
+      summary,
+      details: { health, activeThreads, environments },
+    };
     if (!confirmed) {
       this.playback.cancel(signals.completed);
       return { ...base, signals: [signals.unknown] };

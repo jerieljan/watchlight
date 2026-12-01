@@ -21,24 +21,38 @@ import {
 } from "@openclaw/gateway-client/browser";
 
 export const scope = "operator.read";
+const keyName = "device.key";
+const tokenName = "device.token";
+
+function privateEntry(path: string, directory = false) {
+  const entry = lstatSync(path, { throwIfNoEntry: false });
+  if (
+    entry &&
+    ((directory ? !entry.isDirectory() : !entry.isFile()) || entry.mode & 0o077)
+  )
+    throw new Error(
+      directory
+        ? "OpenClaw module directory requires private permissions (700)"
+        : "OpenClaw identity and token require private regular files (600)",
+    );
+  return entry;
+}
+
+export function hasPrivateIdentity(directory: string) {
+  privateEntry(directory, true);
+  const key = privateEntry(join(directory, keyName));
+  const token = privateEntry(join(directory, tokenName));
+  return Boolean(key && token);
+}
+
 export function deviceCredentials(directory: string) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const info = lstatSync(directory);
-  if (!info.isDirectory() || info.mode & 0o077)
-    throw new Error(
-      "OpenClaw module directory requires private permissions (700)",
-    );
+  privateEntry(directory, true);
   function read(name: string) {
     const path = join(directory, name);
-    const info = lstatSync(path, { throwIfNoEntry: false });
-    if (!info) return undefined;
-    if (!info.isFile() || info.mode & 0o077)
-      throw new Error(
-        "OpenClaw identity and token files require private permissions (600)",
-      );
+    if (!privateEntry(path)) return undefined;
     return readFileSync(path, "utf8");
   }
-  const keyName = "device.key";
   if (read(keyName) === undefined) {
     const { privateKey } = generateKeyPairSync("ed25519");
     writeFileSync(
@@ -57,7 +71,6 @@ export function deviceCredentials(directory: string) {
   const deviceId = createHash("sha256")
     .update(Buffer.from(raw, "base64url"))
     .digest("hex");
-  const tokenName = "device.token";
   const tokenPath = join(directory, tokenName);
   const tokenStore: GatewayBrowserDeviceTokenStore = {
     load: () => {

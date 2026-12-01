@@ -10,9 +10,45 @@ import type { Signal } from "./hub";
 export const startupDurationMs = (ledCount: 2 | 8) =>
   ledCount === 2 ? 1800 : 4720;
 
+export function loadPrograms(
+  directory: string,
+  ledCount: 2 | 8,
+  signals: readonly Signal[],
+) {
+  const assets = new Map([
+    ["immediate-off", true],
+    ["startup-ball-bounce", false],
+  ]);
+  for (const signal of signals)
+    assets.set(signal.animation, signal.sharedAsset ?? false);
+  return Effect.forEach(
+    [...assets],
+    ([preset, shared]) => {
+      const path = join(directory, animationFile(preset, ledCount, shared));
+      return Effect.tryPromise({
+        try: async () => {
+          const text = await Bun.file(path).text();
+          if (!text.trim() || text.length > 65536)
+            throw new Error("Invalid asset");
+          return [preset, text] as const;
+        },
+        catch: () =>
+          new Error(
+            `Cannot read animation (missing, empty or oversized): ${path}`,
+          ),
+      });
+    },
+    { concurrency: "unbounded" },
+  ).pipe(Effect.map((programs) => new Map(programs)));
+}
+
 export class AnimationOutput {
   private previous: string | undefined;
   private previousBrightness: number | undefined;
+  get lastAccepted() {
+    if (!this.previous) return undefined;
+    return `${this.previous} at ${this.previousBrightness}%`;
+  }
   private constructor(
     readonly device: string,
     readonly programs: Map<string, string>,
@@ -38,28 +74,7 @@ export class AnimationOutput {
             ? error
             : new Error("Cannot validate Sidepulse device"),
       });
-      const assets = new Map([
-        ["immediate-off", true],
-        ["startup-ball-bounce", false],
-      ]);
-      for (const signal of signals)
-        assets.set(signal.animation, signal.sharedAsset ?? false);
-      const programs = yield* Effect.tryPromise({
-        try: async () =>
-          new Map(
-            await Promise.all(
-              Array.from(assets, async ([preset, shared]) => {
-                const text = await Bun.file(
-                  join(directory, animationFile(preset, ledCount, shared)),
-                ).text();
-                if (!text.trim() || text.length > 65536)
-                  throw new Error("asset");
-                return [preset, text] as const;
-              }),
-            ),
-          ),
-        catch: () => new Error("Cannot load the stock animation files"),
-      });
+      const programs = yield* loadPrograms(directory, ledCount, signals);
       return new AnimationOutput(device, programs);
     });
   }

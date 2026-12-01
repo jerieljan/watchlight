@@ -8,6 +8,7 @@ import { t3Source } from "./modules/t3";
 import { animationFile, ConsoleOutput } from "./output";
 import { logStartup } from "./startup";
 import { PowerOutput } from "./power";
+import { StatusPublisher, explainSelection } from "./status";
 
 export async function runController(config: ResolvedOptions) {
   const stop = Effect.callback<void>((resume) => {
@@ -72,7 +73,7 @@ export async function runController(config: ResolvedOptions) {
                   onFailure: () => {
                     process.exitCode = 1;
                     console.error(
-                      "Could not clear the sidepulse-t3code power scope; clear it manually",
+                      "Could not clear the sidepulse-t3code power scope; run watchlight recover after shutdown",
                     );
                   },
                 }),
@@ -103,6 +104,18 @@ export async function runController(config: ResolvedOptions) {
               ),
           ).pipe(Effect.map((writer) => ({ ...display, writer }))),
       );
+      const status = yield* Effect.acquireRelease(
+        Effect.sync(() => new StatusPublisher()),
+        (publisher) =>
+          Effect.sync(() =>
+            publisher.publish(
+              "Stopping the worker and cleaning up enabled outputs.",
+            ),
+          ),
+      );
+      status.publish(
+        "Starting the controller. Display monitoring begins after startup playback.",
+      );
       yield* Effect.forEach(
         animations,
         (display) =>
@@ -120,17 +133,31 @@ export async function runController(config: ResolvedOptions) {
         const now = performance.now();
         const brightness = brightnessAt(config);
         const observations = sources.map((source) => source.observe(now));
-        const power = powerIntent(observations);
-        const displays = outputs.map((display) => {
-          const signal = hub.select(display.id, observations, now);
+        const intent = powerIntent(observations);
+        const lines: string[] = [];
+        const displays = outputs.map((display, index) => {
+          const candidates = hub.rank(display.id, observations, now);
+          const signal = candidates[0];
+          const model = display.ledCount === 2 ? "Dot" : "Pro";
+          const animation = signal?.animation ?? "immediate-off";
+          const label = config.liveAnimations
+            ? `${model} (${display.device})`
+            : `${model} preview`;
+          lines.push(
+            `${label}: ${animation}, requested brightness ${brightness}%. ${explainSelection(candidates)}.`,
+          );
+          if (config.liveAnimations)
+            lines.push(
+              `  Last accepted: ${animations[index]?.writer.lastAccepted ?? "pending"}`,
+            );
           return {
             device: display.device,
             ledCount: display.ledCount,
-            animation: signal?.animation ?? "immediate-off",
+            animation,
             signal: signal?.id,
             priority: signal?.priority,
             animationFile: animationFile(
-              signal?.animation ?? "immediate-off",
+              animation,
               display.ledCount,
               signal ? signal.sharedAsset : true,
             ),
@@ -146,11 +173,24 @@ export async function runController(config: ResolvedOptions) {
                 observations[index]?.details,
               ]),
             ),
-            power,
+            power: intent,
             animation: displays[0]?.animation,
           },
           displays,
         );
+        sources.forEach((source, index) => {
+          const observation = observations[index];
+          lines.push(
+            `${source.id}: ${observation?.summary ?? "unavailable"}; power claim: ${observation?.power ?? "none"}`,
+          );
+        });
+        const lastReport = power
+          ? (power.lastAccepted ?? "clear during launcher startup")
+          : "disabled";
+        lines.push(
+          `Power intent: ${intent}. Last acknowledged Sidepulse report: ${lastReport}.`,
+        );
+        status.publish(lines.join("\n"));
       };
       changed();
       const render = Effect.forever(

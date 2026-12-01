@@ -1,14 +1,26 @@
 # Handoff
 
+## Operator commands — 2026-12-01
+
+The linked CLI now provides `status`, `doctor`, `check-recovery`, and `recover`. The user confirmed
+the linked controller runs in tmux. Restart that controller once to enable worker status snapshots.
+The other commands work with the prior controller installed, and recovery refuses a live owner.
+
+Isolated CLI checks used a local simulated T3 stream, a simulated Sidepulse Dot and power
+acknowledgements, and temporary configuration. They exercised the real reconnect loop through thirty
+seconds of outage, observed the working-to-clear report and restored idle state, and checked that an
+offline completion produced no flash. Checks also covered a read-only doctor beside an active
+worker, stale and incomplete locks, a surviving worker, a failed clear acknowledgement, and clean
+shutdown. A simulated two-source controller also reported an accepted yellow roll at 35%, the tied
+T3 signal, and the separate acknowledged working report. The tmux controller, live gateways, real
+displays, and real power scope were outside these checks.
+
 ## Linked command — 2026-12-01
 
 Run `npm ci` and `npm link` from the checkout to make `watchlight` available on the current npm
 prefix's path. Bun runs the linked command. Both lockfiles cover the same dependency versions and
 checksums. Verified help and a one-second console run from another directory with an isolated config
 and no sources enabled. The worker exited and the launcher released its lock.
-
-The next priorities to explore, in order, are current state, doctor, recovery checks, and recovery.
-Other feature ideas come after those four.
 
 ## OpenClaw gateway observer
 

@@ -9,7 +9,11 @@ export interface EnvironmentOptions {
   localSession: boolean;
   token: string | undefined;
 }
-function readEntries(path: string, override: unknown): unknown[] {
+function readEntries(
+  path: string,
+  override: unknown,
+  selectedFile?: (path: string) => void,
+): unknown[] {
   try {
     let serversFile = override;
     if (serversFile === undefined) {
@@ -25,6 +29,7 @@ function readEntries(path: string, override: unknown): unknown[] {
     const serversPath = isAbsolute(serversFile)
       ? serversFile
       : join(dirname(path), serversFile);
+    selectedFile?.(serversPath);
     // URLs are private too. Check permissions before reading any contents.
     if (statSync(serversPath).mode & 0o077)
       throw new Error("serversFile must have permissions 600 (chmod 600)");
@@ -61,8 +66,9 @@ export function loadEnvironments(
   override: unknown,
   flags: Record<string, unknown>,
   duration: number | undefined,
+  selectedFile?: (path: string) => void,
 ) {
-  const entries = readEntries(path, override);
+  const entries = readEntries(path, override, selectedFile);
   if (
     entries.length > 1 &&
     (process.env.T3_URL ||

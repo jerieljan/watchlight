@@ -11,6 +11,7 @@ export interface Signal {
 export interface Observation {
   signals: readonly Signal[];
   power?: Power;
+  summary?: string;
   details?: Record<string, unknown>;
 }
 export interface Source {
@@ -53,6 +54,9 @@ export class Hub {
       display.pending.set(signal, now + signal.durationMs[display.ledCount]);
   }
   select(id: string, observations: readonly Observation[], now: number) {
+    return this.rank(id, observations, now)[0];
+  }
+  rank(id: string, observations: readonly Observation[], now: number) {
     const display = this.displays.get(id);
     if (!display) throw new Error("Unknown display");
     for (const [signal, until] of display.pending)
@@ -74,7 +78,7 @@ export class Hub {
       display.playing = undefined;
     }
     display.winner = winner?.id ?? "";
-    return winner;
+    return candidates;
   }
 }
 export function powerIntent(observations: readonly Observation[]): Power {

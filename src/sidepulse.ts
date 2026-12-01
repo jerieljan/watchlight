@@ -24,6 +24,6 @@ export function sidepulseCommand(args: string[], input?: string) {
         signal.removeEventListener("abort", kill);
       }
     },
-    catch: () => new Error("Sidepulse command failed; live output stopped"),
+    catch: () => new Error(`Sidepulse ${args[0]} command failed or timed out`),
   });
 }

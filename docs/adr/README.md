@@ -43,6 +43,10 @@ private config lookup, and display selection.
 [ADR-0015: Observe OpenClaw through its gateway](0015-openclaw.md) records local pairing, read
 permissions, activity signals, and display ownership.
 
+[ADR-0016: Inspect a running controller and recover its power scope](0016-operator-commands.md)
+records current-state reporting, read-only setup checks, offline recovery checks, and guarded power
+cleanup.
+
 ## Superseded choices
 
 These are preserved in the relevant record's alternatives and consequences, not current defaults.

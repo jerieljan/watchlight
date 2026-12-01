@@ -1,4 +1,11 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { configDirectory } from "./config";
@@ -6,10 +13,12 @@ import type { ResolvedOptions } from "./devices";
 import { AnimationOutput } from "./animations";
 import { PowerOutput } from "./power";
 
-function alive(pid: unknown) {
-  if (!Number.isInteger(pid) || Number(pid) <= 0) return true;
+export const lockDirectory = join(configDirectory, "controller.lock");
+const ownerFile = join(lockDirectory, "owner.json");
+
+function alive(pid: number) {
   try {
-    process.kill(Number(pid), 0);
+    process.kill(pid, 0);
     return true;
   } catch (error) {
     return !(
@@ -20,11 +29,37 @@ function alive(pid: unknown) {
     );
   }
 }
+
+export function controllerOwner() {
+  if (!lstatSync(lockDirectory, { throwIfNoEntry: false })) return undefined;
+  let pids: unknown;
+  try {
+    pids = JSON.parse(readFileSync(ownerFile, "utf8"));
+  } catch {
+    // A launcher may still be writing its initial ownership record.
+  }
+  if (
+    !Array.isArray(pids) ||
+    pids.length < 1 ||
+    pids.length > 2 ||
+    !pids.every(
+      (pid: unknown) =>
+        typeof pid === "number" && Number.isSafeInteger(pid) && pid > 0,
+    )
+  )
+    throw new Error(
+      "Controller lock is incomplete; check its owner before recovery",
+    );
+  const [launcher, worker] = pids as [number, number?];
+  return {
+    launcher: alive(launcher),
+    worker: worker && alive(worker) ? worker : undefined,
+  };
+}
+
 export function lockController() {
   mkdirSync(configDirectory, { recursive: true, mode: 0o700 });
-  const path = join(configDirectory, "controller.lock");
-  const owner = join(path, "owner.json");
-  const claim = () => mkdirSync(path, { mode: 0o700 });
+  const claim = () => mkdirSync(lockDirectory, { mode: 0o700 });
   try {
     claim();
   } catch {
@@ -38,32 +73,33 @@ export function lockController() {
       );
     }
     try {
-      let pids: unknown;
-      try {
-        pids = JSON.parse(readFileSync(owner, "utf8"));
-      } catch {
-        throw new Error(
-          "Controller lock is incomplete; remove it only after confirming no controller is running",
-        );
-      }
-      if (!Array.isArray(pids) || !pids.length || pids.some(alive))
+      const owner = controllerOwner();
+      if (owner?.launcher || owner?.worker)
         throw new Error(
           "A controller is already running (or its lock cannot be safely recovered)",
         );
-      rmSync(path, { recursive: true });
+      if (owner) rmSync(lockDirectory, { recursive: true });
       claim();
     } finally {
       rmSync(recovery, { recursive: true });
     }
   }
-  const update = (worker?: number) =>
+  const update = (worker?: number) => {
     writeFileSync(
-      owner,
+      `${ownerFile}.tmp`,
       JSON.stringify(worker ? [process.pid, worker] : [process.pid]),
       { mode: 0o600 },
     );
-  update();
-  return { update, release: () => rmSync(path, { recursive: true }) };
+    renameSync(`${ownerFile}.tmp`, ownerFile);
+  };
+  const release = () => rmSync(lockDirectory, { recursive: true });
+  try {
+    update();
+  } catch (error) {
+    release();
+    throw error;
+  }
+  return { update, release };
 }
 
 export function cleanup(config: ResolvedOptions) {
@@ -83,7 +119,7 @@ export function cleanup(config: ResolvedOptions) {
     [
       attempt(
         power,
-        "Could not clear our power scope; run sidepulse report --scope sidepulse-t3code --state clear",
+        "Could not clear our power scope; run watchlight recover after shutdown",
       ),
       ...(config.liveAnimations
         ? config.displays.map((display) =>

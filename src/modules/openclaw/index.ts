@@ -4,7 +4,7 @@ import {
   type GatewayBrowserDeviceAuthPlan,
 } from "@openclaw/gateway-client/browser";
 import { Effect } from "effect";
-import type { Source } from "../../hub";
+import type { Observation, Source } from "../../hub";
 import { deviceCredentials, scope } from "./identity";
 
 import { working } from "./manifest";
@@ -23,16 +23,25 @@ const identity = {
   platform: process.platform,
   version: "1",
 } as const;
+export function openclawObservation(
+  health: string,
+  active: number | undefined,
+): Observation {
+  return {
+    signals: active ? [working] : [],
+    summary:
+      active === undefined ? health : `${health}, ${active} active session(s)`,
+    details: { health, activeSessions: active },
+  };
+}
+
 export function openclawSource(directory: string, port = 18789): Source {
   let health = "connecting";
   let active: number | undefined;
   return {
     id: "openclaw",
     manifest: { working },
-    observe: () => ({
-      signals: active ? [working] : [],
-      details: { health, activeSessions: active },
-    }),
+    observe: () => openclawObservation(health, active),
     run: (changed) =>
       Effect.callback<void>((_resume) => {
         const set = (status: string, count?: number) => {

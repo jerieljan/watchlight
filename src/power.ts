@@ -6,11 +6,27 @@ const acknowledgement = Schema.decodeUnknownSync(
   Schema.Struct({ ok: Schema.Literal(true) }),
 );
 export const powerScope = "sidepulse-t3code";
-export class PowerOutput {
-  private previous: "working" | "idle" | "clear" | undefined;
-  private lastSent = -Infinity;
+type ReportState = "working" | "idle" | "clear";
 
-  private send(state: "working" | "idle" | "clear", now: number) {
+export function nextPowerReport(
+  intent: Power,
+  previous: ReportState | undefined,
+  elapsedMs: number,
+): ReportState | undefined {
+  if (intent === "unknown")
+    return previous === "working" || previous === "idle" ? "clear" : undefined;
+  return intent !== previous || elapsedMs >= 10_000 ? intent : undefined;
+}
+
+export class PowerOutput {
+  private previous: ReportState | undefined;
+  private lastSent = -Infinity;
+  private acceptedAt: string | undefined;
+  get lastAccepted() {
+    return this.previous ? `${this.previous} at ${this.acceptedAt}` : undefined;
+  }
+
+  private send(state: ReportState, now: number) {
     const self = this;
     return Effect.gen(function* () {
       const response = yield* sidepulseCommand(
@@ -29,10 +45,11 @@ export class PowerOutput {
       });
       self.previous = state;
       self.lastSent = now;
+      self.acceptedAt = new Date().toISOString();
       console.log(
         JSON.stringify({
           type: "power-report",
-          timestamp: new Date().toISOString(),
+          timestamp: self.acceptedAt,
           state,
           acknowledged: true,
         }),
@@ -41,17 +58,8 @@ export class PowerOutput {
   }
 
   update(power: Power, now: number) {
-    if (power === "unknown") {
-      // Release our claim, without asserting that disconnected work completed.
-      if (this.previous === "clear" || this.previous === undefined)
-        return Effect.void;
-      return this.send("clear", now);
-    }
-    const state = power === "working" ? "working" : "idle";
-    // Refresh the single scope so daemon restarts recover without a T3 transition.
-    if (state === this.previous && now - this.lastSent < 10_000)
-      return Effect.void;
-    return this.send(state, now);
+    const report = nextPowerReport(power, this.previous, now - this.lastSent);
+    return report ? this.send(report, now) : Effect.void;
   }
 
   close() {

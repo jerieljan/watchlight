@@ -24,7 +24,10 @@ export interface Options extends BrightnessOptions {
   devices: string[] | undefined;
   animationDir: string;
 }
-export function options(args: string[]): Options {
+export function options(
+  args: string[],
+  selectedFile?: (path: string) => void,
+): Options {
   let path = join(configDirectory, "config.jsonc");
   let consoleOnly = false;
   const flags: Record<string, unknown> = {};
@@ -65,6 +68,7 @@ export function options(args: string[]): Options {
         key === "--duration" || key === "--led-count" ? Number(value) : value;
   }
   let saved: Record<string, unknown> = {};
+  selectedFile?.(path);
   try {
     const errors: ParseError[] = [];
     const parsed: unknown = parse(readFileSync(path, "utf8"), errors, {
@@ -156,7 +160,15 @@ export function options(args: string[]): Options {
       "modules must list unique built-in module IDs (t3, openclaw)",
     );
   const enabledModules = modules.includes("t3")
-    ? { t3: loadEnvironments(path, saved.serversFile, flags, duration) }
+    ? {
+        t3: loadEnvironments(
+          path,
+          saved.serversFile,
+          flags,
+          duration,
+          selectedFile,
+        ),
+      }
     : {};
   const animationDir = string("animationDir", config) ?? bundledAnimations;
   return {

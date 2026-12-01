@@ -285,14 +285,18 @@ Power intent is separate from LED controls and animation.
   machine failure, or unavailable hardware/services can leave stale output until the next live
   launch. Sidepulse does not automatically expire stale working reports.
 
-To release only this controller's power claim manually after stopping it:
+To release Watchlight's power claim after a crash or failed shutdown, run this from the same account
+with the same `XDG_CONFIG_HOME` as the controller:
 
 ```sh
-sidepulse report --scope sidepulse-t3code --state clear
+watchlight recover
 ```
 
-A cleared claim does not override other applications' sleep requests or prove that the Mac has
-slept.
+Recovery acquires the usual controller lock, sends a clear report for `sidepulse-t3code`, and waits
+for Sidepulse to acknowledge it. You can repeat the command. A running launcher, a surviving worker,
+or an incomplete ownership record blocks recovery. The command needs the Sidepulse CLI and service.
+It works even if the Watchlight configuration is missing. Other applications may still keep the Mac
+awake.
 
 ## Configuration and command options
 
@@ -353,6 +357,32 @@ including the matching `cyan-scanner-{2,8}.LED` and `startup-ball-bounce-{2,8}.L
 chosen LED count.
 
 ## Diagnostics and troubleshooting
+
+Run these commands in a second terminal while Watchlight runs in the foreground or in tmux:
+
+| Command                     | What it tells you                                                                                                                      |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `watchlight status`         | The selected animation for each display, competing signals, requested brightness, accepted writes, source health, and power decisions. |
+| `watchlight doctor`         | Which configuration files Watchlight selects, whether private permissions pass, and which configured displays and assets it can read.  |
+| `watchlight check-recovery` | Whether the activity and power rules handle a simulated T3 outage and reconnect while OpenClaw stays active.                           |
+
+`status` reads the worker's private snapshot under the controller lock. Use the controller's
+`XDG_CONFIG_HOME` even when it started with a custom `--config`. If your tmux controller predates
+this command, restart it once to begin publishing status. The report distinguishes selected output
+from the last write Sidepulse accepted. In console mode the display rows are previews. The power
+report covers Watchlight's own request. A stopped worker or stale snapshot returns a diagnostic and
+a nonzero exit code.
+
+`doctor` reads settings from disk, so supply the same start options to inspect a custom setup, for
+example `watchlight doctor --config ./config.jsonc`. Device discovery and asset checks run when LED
+output is enabled. The command can run alongside the controller without taking its lock, pairing
+devices, starting sessions, writing LEDs, or sending power reports. The first failed check returns a
+nonzero exit code.
+
+`check-recovery` runs offline without configuration or hardware. It uses simulated elapsed time to
+check the thirty-second deadline, the planned clear report, recovery during active work, and
+recovery after a completion that happened offline. Each line shows the expected outcome after it
+passes. A mismatch exits with an error.
 
 Output uses JSON lines for combined plans, environment health/activity counts, and acknowledged
 power reports. UTC timestamps help match intent and accepted writes to observations. Diagnostics go

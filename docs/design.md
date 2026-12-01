@@ -8,6 +8,14 @@ known limits.
 See the [ADR registry](adr/README.md) for decision rationale, and superseded choices. This document
 retains the detailed behavior and historical MVP context.
 
+## Operator commands — accepted 2026-12-01
+
+The linked CLI provides `status` for the current worker, `doctor` for the next launch configuration,
+`check-recovery` for an offline outage scenario, and `recover` for an acknowledged clear of the
+Watchlight power scope. Status and doctor can run beside the foreground controller. Recovery
+requires exclusive ownership through its existing lock. See
+[ADR-0016](adr/0016-operator-commands.md).
+
 ## Watchlight source modules — accepted 2026-11-30
 
 The project ID is `watchlight`. Use _Watchlight for Sidepulse_ when the hardware context helps. Keep
