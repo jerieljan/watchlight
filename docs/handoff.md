@@ -1,5 +1,15 @@
 # Handoff
 
+## Linked command — 2026-12-01
+
+Run `npm ci` and `npm link` from the checkout to make `watchlight` available on the current npm
+prefix's path. Bun runs the linked command. Both lockfiles cover the same dependency versions and
+checksums. Verified help and a one-second console run from another directory with an isolated config
+and no sources enabled. The worker exited and the launcher released its lock.
+
+The next priorities to explore, in order, are current state, doctor, recovery checks, and recovery.
+Other feature ideas come after those four.
+
 ## OpenClaw gateway observer
 
 OpenClaw is opt-in. On the Mac mini its paired device authenticated with only `operator.read` and

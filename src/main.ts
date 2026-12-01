@@ -1,3 +1,4 @@
+#!/usr/bin/env bun
 import { fileURLToPath } from "node:url";
 import { Cause, Effect } from "effect";
 import { options } from "./config";
@@ -6,7 +7,7 @@ import { resolveDisplays, type ResolvedOptions } from "./devices";
 import { cleanup, lockController } from "./lifecycle";
 
 if (process.argv.includes("--help")) {
-  console.log(`Usage: bun run start [--config path] [options]
+  console.log(`Usage: watchlight [--config path] [options]
 Reads ~/.config/watchlight/config.jsonc (or XDG_CONFIG_HOME).
 Built-in modules: t3 (default) and openclaw (opt-in).
 T3 reads modules/t3/servers.jsonc or the existing sibling servers.jsonc.

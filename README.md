@@ -51,13 +51,19 @@ duration. A `-dirty` suffix means Git found changes to tracked files.
 
 ## Setup
 
-Clone or download this repository, open its directory, and install the locked dependencies:
+From the checkout, install the locked dependencies and link the command:
 
 ```sh
-bun install --frozen-lockfile
+npm ci
+npm link
+watchlight --help
 ```
 
-Copy both example files outside the repository:
+You can now run `watchlight` from any directory. The command runs the checkout using Bun, so keep
+the checkout in place and Bun on your `PATH`. If your shell cannot find `watchlight`, check that
+`$(npm prefix -g)/bin` is on your `PATH`. To remove the link, run `npm unlink -g watchlight`.
+
+For a first-time setup, copy both example files outside the repository:
 
 ```sh
 mkdir -p ~/.config/watchlight/modules/t3
@@ -128,7 +134,7 @@ current signal. Idle or disconnected OpenClaw withdraws its signal and contribut
 The example enables live LEDs and power reporting. Override both for the first run:
 
 ```sh
-bun run start --console-only --duration 30
+watchlight --console-only --duration 30
 ```
 
 This connects to T3 and prints JSON lines without writing LEDs or sending power reports. Look for
@@ -181,7 +187,7 @@ selection with one device and infers its count, unless `--led-count` is also pas
 mismatch produces an error. Then run:
 
 ```sh
-bun run start
+watchlight
 ```
 
 Omit `duration` for continuous foreground operation. Ctrl-C or SIGTERM stops the controller and
