@@ -14,7 +14,13 @@ const ThreadSchema = Schema.Struct({
   blockedOnThreadWait: Schema.optional(Schema.Boolean),
   pendingRuntimeRequest: Schema.NullOr(Schema.Struct({ kind: Schema.String })),
   pendingBackgroundTasks: Schema.optional(
-    Schema.Array(Schema.Struct({ taskId: Schema.String })),
+    Schema.Array(
+      Schema.Struct({
+        taskId: Schema.String,
+        kind: Schema.optional(Schema.String),
+        awaited: Schema.optional(Schema.Boolean),
+      }),
+    ),
   ),
   lineage: Schema.Struct({
     relationshipToParent: MaybeText,

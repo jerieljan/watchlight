@@ -95,6 +95,10 @@ not discover hardware; it shows both model variants when count is unknown.
 
 ## Locality animation — accepted 2026-11-15
 
+The [wait tempo decision](adr/0018-wait-tempo.md) adds half-speed variants for both local and remote
+activity when all active T3 threads report qualifying waits. Status includes counts of thread waits
+and background job waits per environment.
+
 The user authorized implementing the first extension. Each configured environment accepts
 `local: true` for work executed on this Mac. Omitted `local` or `local: false` means remote, in each
 servers-file entry. Validate an explicitly supplied value as a boolean. Do not infer locality from

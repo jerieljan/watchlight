@@ -248,6 +248,11 @@ Unknown status takes priority and suppresses completion flashes. Pending input a
 priority over completion and working animations. Idle remote servers do not select the scanner.
 Background work follows the same locality rule.
 
+When every active T3 thread is waiting for another thread or an explicitly awaited background
+command or monitor, the working animation runs at half speed. Pro keeps its local roll or remote
+back-and-forth sweep. Dot keeps its staggered local pulses or synchronized remote double pulse.
+Ordinary foreground jobs and servers that omit wait details keep the usual tempo.
+
 On Dot, local work uses staggered cyan pulses; remote work uses two synchronized cyan pulses and a
 pause (1.2 seconds per cycle). Completion lights both LEDs cyan, then purple, holds for three
 seconds. With the usual 900 ms fade, Pro completion lasts 5,030 ms and Dot completion 4,350 ms, each
@@ -361,7 +366,8 @@ controller failure; forcible launcher loss leaves it to expire naturally.
 Animations default to this repository's `assets/animations` directory. Relative custom directory
 paths resolve beside the configuration file. Custom directories must include every selected preset,
 including the matching `cyan-scanner-{2,8}.LED` and `startup-ball-bounce-{2,8}.LED` assets for the
-chosen LED count.
+chosen LED count. Custom directories may override the bundled waiting variants with
+`cyan-roll-slow-{2,8}.LED` and `cyan-scanner-slow-{2,8}.LED`.
 
 ## Diagnostics and troubleshooting
 

@@ -50,6 +50,9 @@ cleanup.
 [ADR-0017: Keep activity history in memory](0017-in-memory-logs.md) supersedes the periodic
 status-file writes in ADR-0016.
 
+[ADR-0018: Slow the working animation during confirmed waits](0018-wait-tempo.md) adds a tempo
+change to the existing local and remote patterns.
+
 [ADR-0019: Hold purple for unread completions](0019-unread-completions.md) updates the final
 completion and idle behavior from ADR-0008.
 

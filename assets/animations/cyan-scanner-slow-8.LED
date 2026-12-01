@@ -1,0 +1,4 @@
+off
+0:#00E5FF 480ms pulse 0ms; 1:#00E5FF 480ms pulse 160ms; 2:#00E5FF 480ms pulse 320ms; 3:#00E5FF 480ms pulse 480ms; 4:#00E5FF 480ms pulse 640ms; 5:#00E5FF 480ms pulse 800ms; 6:#00E5FF 480ms pulse 960ms; 7:#00E5FF 480ms pulse 1120ms
+6:#00E5FF 480ms pulse 0ms; 5:#00E5FF 480ms pulse 160ms; 4:#00E5FF 480ms pulse 320ms; 3:#00E5FF 480ms pulse 480ms; 2:#00E5FF 480ms pulse 640ms; 1:#00E5FF 480ms pulse 800ms
+repeat

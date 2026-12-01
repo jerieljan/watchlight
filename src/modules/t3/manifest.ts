@@ -43,4 +43,16 @@ export const signals = {
   unreadFade,
   remote: { id: "t3.remote", priority: 20, animation: "cyan-scanner" },
   local: { id: "t3.local", priority: 20, animation: "cyan-roll" },
+  remoteWait: {
+    id: "t3.remote",
+    priority: 20,
+    animation: "cyan-scanner-slow",
+    bundledFallback: true,
+  },
+  localWait: {
+    id: "t3.local",
+    priority: 20,
+    animation: "cyan-roll-slow",
+    bundledFallback: true,
+  },
 } as const satisfies Record<string, Signal>;

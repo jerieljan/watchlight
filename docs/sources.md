@@ -17,6 +17,13 @@ live check covered one local snapshot. Visit transitions and remote servers were
 and
 [label priority](https://github.com/pingdotgg/t3code/blob/eca5cb0c0f51c33faeb75d7fc7115729a7f20e28/apps/web/src/components/sidebar/SidebarThreadRow.tsx#L873-L948).
 
+In T3 v0.1.13, the
+[shell contract](https://github.com/pingdotgg/t3code/blob/v0.1.13/packages/contracts/src/orchestrationV2.ts#L2418-L2469)
+includes the optional thread wait flag and pending background tasks. The
+[wait rules](https://github.com/pingdotgg/t3code/blob/v0.1.13/packages/shared/src/orchestrationV2PendingBackgroundWork.ts#L60-L122)
+recognize a thread wait or blocking delegate and distinguish explicitly awaited commands and
+monitors. Field availability on each configured remote server still needs live validation.
+
 ## Sidepulse update compatibility — 2026-11-28
 
 Compared the previously checked `0.2.4.dev39+g20ca7fdd6` with the installed

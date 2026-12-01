@@ -1,0 +1,3 @@
+off 640ms cosine
+0:#00E5FF 1520ms pulse 0ms; 1:#00E5FF 1520ms pulse 190ms; 2:#00E5FF 1520ms pulse 380ms; 3:#00E5FF 1520ms pulse 570ms; 4:#00E5FF 1520ms pulse 760ms; 5:#00E5FF 1520ms pulse 950ms; 6:#00E5FF 1520ms pulse 1140ms; 7:#00E5FF 1520ms pulse 1330ms
+repeat

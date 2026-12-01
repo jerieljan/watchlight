@@ -8,6 +8,8 @@ export interface EnvironmentIntent {
   local: boolean;
   health: Health;
   activeThreads: number;
+  threadWaits: number;
+  backgroundWaits: number;
   unreadCompletions: number;
   confirmed: boolean;
   power: Power;
@@ -33,6 +35,21 @@ const completionKey = (t: Thread) =>
   t.latestRunId && t.latestRunCompletedAt
     ? `${t.id}/${t.latestRunId}`
     : undefined;
+function waitingOnBackground(t: Thread) {
+  const foreground = t.activityRunStatus ?? (t.activeRunId ? t.status : null);
+  if (foreground && foreground !== "waiting" && workingStates.has(foreground))
+    return false;
+  const tasks = t.pendingBackgroundTasks;
+  return (
+    tasks !== undefined &&
+    tasks.length > 0 &&
+    tasks.every(
+      (task) =>
+        task.awaited === true &&
+        (task.kind === "command" || task.kind === "monitor"),
+    )
+  );
+}
 const userVisible = (t: Thread) =>
   t.lineage.relationshipToParent !== "subagent" &&
   !t.lineage.sideChat &&
@@ -150,7 +167,12 @@ export class ActivityState {
 
   summary(now: number): EnvironmentIntent {
     const all = [...this.threads.values()];
-    const activeThreads = all.filter(isWorking).length;
+    const active = all.filter(isWorking);
+    const activeThreads = active.length;
+    const threadWaits = active.filter((t) => t.blockedOnThreadWait).length;
+    const backgroundWaits = active.filter(
+      (t) => !t.blockedOnThreadWait && waitingOnBackground(t),
+    ).length;
     const unknown = all.some(
       (t) =>
         !knownStates.has(t.status) ||
@@ -168,6 +190,8 @@ export class ActivityState {
       health: this.health,
       activeThreads,
       unreadCompletions: all.filter(hasUnreadCompletion).length,
+      threadWaits,
+      backgroundWaits,
       confirmed,
       power: confirmed
         ? this.lastPower
@@ -248,7 +272,7 @@ export class AggregateState {
     const summary = environments
       .map(
         (env) =>
-          `${env.id} (${env.local ? "local" : "remote"}) ${env.health}, ${env.activeThreads} active, ${env.unreadCompletions} known unread${env.confirmed ? "" : " (unconfirmed)"}, power ${env.power}`,
+          `${env.id} (${env.local ? "local" : "remote"}) ${env.health}, ${env.activeThreads} active, ${env.unreadCompletions} known unread${env.confirmed ? "" : " (unconfirmed)"}${env.threadWaits ? `, ${env.threadWaits} waiting on threads` : ""}${env.backgroundWaits ? `, ${env.backgroundWaits} waiting on background jobs` : ""}, power ${env.power}`,
       )
       .join("\n    ");
     const base = {
@@ -281,12 +305,14 @@ export class AggregateState {
           ? [signals.unread]
           : [],
       };
+    const allWaiting = environments.every(
+      (env) => env.threadWaits + env.backgroundWaits === env.activeThreads,
+    );
     const remoteWorking = environments.some(
       (environment) => !environment.local && environment.activeThreads > 0,
     );
-    return {
-      ...base,
-      signals: [remoteWorking ? signals.remote : signals.local],
-    };
+    const work = remoteWorking ? signals.remote : signals.local;
+    const wait = remoteWorking ? signals.remoteWait : signals.localWait;
+    return { ...base, signals: [allWaiting ? wait : work] };
   }
 }

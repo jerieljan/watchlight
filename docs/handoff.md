@@ -8,6 +8,17 @@ while any eligible completion remains unread, then fades off. See
 [ADR-0019](adr/0019-unread-completions.md) and the [source evidence](sources.md). The user confirmed
 the unread completion light works in use.
 
+## Slow working tempo for confirmed T3 waits
+
+The controller selects half-speed local and remote animations when every active T3 thread is waiting
+on a thread or an explicitly awaited background job. See [ADR-0018](adr/0018-wait-tempo.md). Restart
+the foreground controller to load the change. Physical tempo and live remote wait transitions still
+need observation.
+
+Simulated two-environment checks covered tempo transitions, higher-priority signals, recovery,
+completion, and working power on both displays. Sidepulse dry runs accepted all four slow programs
+at 3% brightness.
+
 ## Readable output and memory-only history
 
 Restart the foreground controller once to use the new output. Use `watchlight --json` for the
