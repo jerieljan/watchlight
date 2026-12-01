@@ -2,6 +2,7 @@ import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { applyBrightness } from "./brightness";
+import { bundledAnimations } from "./config";
 import { selectDisplays } from "./devices";
 import { animationFile } from "./output";
 import { sidepulseCommand as command } from "./sidepulse";
@@ -24,10 +25,20 @@ export function loadPrograms(
   return Effect.forEach(
     [...assets],
     ([preset, shared]) => {
-      const path = join(directory, animationFile(preset, ledCount, shared));
+      const filename = animationFile(preset, ledCount, shared);
+      const path = join(directory, filename);
       return Effect.tryPromise({
         try: async () => {
-          const text = await Bun.file(path).text();
+          const text = await Bun.file(path)
+            .text()
+            .catch((error: NodeJS.ErrnoException) => {
+              if (
+                error.code === "ENOENT" &&
+                signals.some((s) => s.animation === preset && s.bundledFallback)
+              )
+                return Bun.file(join(bundledAnimations, filename)).text();
+              throw error;
+            });
           if (!text.trim() || text.length > 65536)
             throw new Error("Invalid asset");
           return [preset, text] as const;

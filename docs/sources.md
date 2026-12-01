@@ -1,5 +1,22 @@
 # Research sources
 
+## T3 unread Done indicator — 2026-12-01
+
+The local server reported `0.1.14-nightly.20261201.5550`. A read-only shell subscription returned
+`lastVisitedAt` on all 306 threads in the initial snapshot. Among 237 completed threads with both
+timestamps and no stop request, 29 finished after their last recorded visit. These counts describe
+the timestamp comparison only. Higher-priority sidebar labels can take precedence over Done.
+
+T3 compares valid completion and visit times using strict greater-than. It excludes cancelled and
+interrupted runs. A server value of `null` suppresses the unread indicator. If the field is absent,
+the sidebar uses a client-local visit time that Watchlight cannot observe. Mark unread can move the
+server visit time backward. Watchlight now retains the field from snapshots and thread updates. The
+live check covered one local snapshot. Visit transitions and remote servers were outside that check.
+[Sidebar comparison](https://github.com/pingdotgg/t3code/blob/eca5cb0c0f51c33faeb75d7fc7115729a7f20e28/apps/web/src/components/Sidebar.logic.ts#L784-L806),
+[visit broadcasts](https://github.com/pingdotgg/t3code/blob/eca5cb0c0f51c33faeb75d7fc7115729a7f20e28/packages/client-runtime/src/state/threadVisits.ts#L10-L13),
+and
+[label priority](https://github.com/pingdotgg/t3code/blob/eca5cb0c0f51c33faeb75d7fc7115729a7f20e28/apps/web/src/components/sidebar/SidebarThreadRow.tsx#L873-L948).
+
 ## Sidepulse update compatibility — 2026-11-28
 
 Compared the previously checked `0.2.4.dev39+g20ca7fdd6` with the installed

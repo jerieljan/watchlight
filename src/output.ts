@@ -14,6 +14,8 @@ const activity: Record<string, string> = {
   "t3.input": "T3 needs input",
   "t3.failed": "T3 task failed",
   "t3.completed": "T3 task completed",
+  "t3.unread": "Unread T3 completion",
+  "t3.unread-fade": "Fading to off",
   "t3.remote": "T3 working remotely",
   "t3.local": "T3 working locally",
   "openclaw.working": "OpenClaw active",

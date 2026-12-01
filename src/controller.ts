@@ -76,7 +76,7 @@ export async function runController(config: ResolvedOptions) {
         ...display,
         id: String(index),
       }));
-      const hub = new Hub(outputs);
+      const hub = new Hub(outputs, !config.liveAnimations);
       const sources = config.modules.t3
         ? [t3Source(config.modules.t3, hub)]
         : [];

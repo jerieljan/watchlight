@@ -271,7 +271,8 @@ for working output whenever remote work remains:
 
 1. A and B are active: loop the stock `cyan-roll` animation.
 2. A completes: play the custom `lid-open` once, then resume `cyan-roll` while B continues.
-3. B completes: play `lid-open` once, which ends off, then remain off if no work remains.
+3. B completes: play the cyan/purple fill, then hold steady purple while a visible top-level
+   completion remains unread. Fade off over 900 ms after the last one is read.
 
 Use the supplied `sidepulse-current-profile.json` for other animation choices: waiting for input
 uses `amber-pulse`, errors use `ember-idle`, and unknown state uses `purple-idle`. The profile names
@@ -328,10 +329,12 @@ Retain T3 thread/run state only in our utility. Derive two outputs from the same
 desired animation and whether to request sleep prevention. Do not copy thread identities, titles,
 messages, or individual task reports into Sidepulse.
 
-Our utility schedules `cyan-roll → lid-open → cyan-roll` for partial completion, and
-`cyan-roll → lid-open → off` for final completion. When a timer expires, recompute from the latest
-T3 cache. Direct output supports the chosen unknown-state program without needing an `unknown`
-report state. Never infer idle or successful completion from a disconnected stream.
+Our utility schedules `cyan-roll → lid-open → cyan-roll` for partial completion, and a cyan/purple
+fill followed by steady unread purple or a fade to off for final completion.
+[ADR-0019](adr/0019-unread-completions.md) defines the read transition and display priority. When a
+timer expires, recompute from the latest T3 cache. Direct output supports the chosen unknown-state
+program without needing an `unknown` report state. Never infer idle or successful completion from a
+disconnected stream.
 
 ### Sleep prevention
 

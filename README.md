@@ -233,15 +233,16 @@ this with T3 Code specific states (e.g., Any remote work).
 
 Their equivalents in the SidePulse settings is as follows:
 
-| Activity                 | Display                      |
-| ------------------------ | ---------------------------- |
-| Local work only          | Cyan roll                    |
-| Any remote work          | Cyan scanner                 |
-| Input or approval needed | Amber pulse                  |
-| Error                    | Ember                        |
-| Unknown or unavailable   | Purple idle                  |
-| Successful completion    | Cyan/purple fill, hold, fade |
-| Idle after completion    | Off                          |
+| Activity                          | Display                      |
+| --------------------------------- | ---------------------------- |
+| Local work only                   | Cyan roll                    |
+| Any remote work                   | Cyan scanner                 |
+| Input or approval needed          | Amber pulse                  |
+| Error                             | Ember                        |
+| Unknown or unavailable            | Purple idle                  |
+| Successful completion             | Cyan/purple fill, hold, fade |
+| Unread completion, otherwise idle | Steady purple                |
+| Idle with no unread completions   | Off                          |
 
 Unknown status takes priority and suppresses completion flashes. Pending input and errors also take
 priority over completion and working animations. Idle remote servers do not select the scanner.
@@ -249,9 +250,9 @@ Background work follows the same locality rule.
 
 On Dot, local work uses staggered cyan pulses; remote work uses two synchronized cyan pulses and a
 pause (1.2 seconds per cycle). Completion lights both LEDs cyan, then purple, holds for three
-seconds, and fades out. Pro completion lasts 5,030 ms and Dot completion 4,350 ms, each measured
-from its own write acknowledgement. With both displays selected, each resumes current activity
-independently.
+seconds. With the usual 900 ms fade, Pro completion lasts 5,030 ms and Dot completion 4,350 ms, each
+measured from its own write acknowledgement. With both displays selected, each resumes current
+activity independently.
 
 Startup plays once before monitoring: Pro retains Ball Bounce (4,720 ms); Dot fades both LEDs in
 purple and out together (900 ms each, 1,800 ms total), without bouncing or holding. Both end off.
@@ -259,9 +260,13 @@ When both are selected, monitoring starts after both startup programs finish. Th
 name `startup-ball-bounce-2.LED` now contains the Dot fade.
 
 If one task completes while another continues, the completion animation plays once, then the
-controller recomputes whether to resume rolling or scanning. Final completion ends off. New work can
-interrupt final completion. Historical and replayed completions are suppressed after
-startup/reconnect; internal child completions are suppressed while their activity still counts.
+controller recomputes whether to resume rolling or scanning. After final completion, purple stays
+lit while any visible top-level thread has an unread completion. Reading the last one fades purple
+to off over 900 ms. Work from either source and all attention signals take priority. A synchronized
+snapshot can restore steady purple without another completion flash. Servers that omit visit times
+contribute no unread signal. New work can interrupt final completion. Historical and replayed
+completions are suppressed after startup/reconnect; internal child completions are suppressed while
+their activity still counts.
 
 ## Sleep prevention and recovery
 

@@ -8,6 +8,7 @@ export interface EnvironmentIntent {
   local: boolean;
   health: Health;
   activeThreads: number;
+  unreadCompletions: number;
   confirmed: boolean;
   power: Power;
 }
@@ -37,6 +38,18 @@ const userVisible = (t: Thread) =>
   !t.lineage.sideChat &&
   !t.delegatedFrom;
 
+function hasUnreadCompletion(t: Thread) {
+  return (
+    visible(t) &&
+    userVisible(t) &&
+    t.status === "completed" &&
+    !t.latestRunStopRequested &&
+    !!t.latestRunCompletedAt &&
+    !!t.lastVisitedAt &&
+    Date.parse(t.latestRunCompletedAt) > Date.parse(t.lastVisitedAt)
+  );
+}
+
 /** One independent stream cache. No conversation bodies or persistent history. */
 export class ActivityState {
   threads = new Map<string, Thread>();
@@ -49,7 +62,7 @@ export class ActivityState {
   constructor(
     readonly id: string,
     readonly local: boolean,
-    private readonly completed: (now: number) => void,
+    private readonly completed: (now: number, tracksVisits: boolean) => void,
   ) {}
 
   connecting(now = performance.now()) {
@@ -132,7 +145,7 @@ export class ActivityState {
     this.remember(t);
     this.threads.set(t.id, t);
     this.summary(now);
-    if (completed) this.completed(now);
+    if (completed) this.completed(now, t.lastVisitedAt !== undefined);
   }
 
   summary(now: number): EnvironmentIntent {
@@ -154,6 +167,7 @@ export class ActivityState {
       local: this.local,
       health: this.health,
       activeThreads,
+      unreadCompletions: all.filter(hasUnreadCompletion).length,
       confirmed,
       power: confirmed
         ? this.lastPower
@@ -169,6 +183,8 @@ export class ActivityState {
 export class AggregateState {
   readonly environments: Map<string, ActivityState>;
   private finalCompletion = false;
+  private completion: typeof signals.completed | typeof signals.completedHold =
+    signals.completed;
 
   constructor(
     environments: { id: string; local: boolean }[],
@@ -177,20 +193,29 @@ export class AggregateState {
     this.environments = new Map(
       environments.map(({ id, local }) => [
         id,
-        new ActivityState(id, local, (now) => this.completed(now)),
+        new ActivityState(id, local, (now, tracksVisits) =>
+          this.completed(now, tracksVisits),
+        ),
       ]),
     );
   }
 
-  private completed(now: number) {
+  private completed(now: number, tracksVisits: boolean) {
     const summaries = [...this.environments.values()].map((state) =>
       state.summary(now),
     );
     if (summaries.some((summary) => !summary.confirmed)) return;
-    this.playback.trigger(signals.completed, now);
     this.finalCompletion = summaries.every(
       (summary) => summary.activeThreads === 0,
     );
+    const next =
+      this.finalCompletion &&
+      (tracksVisits || summaries.some((env) => env.unreadCompletions > 0))
+        ? signals.completedHold
+        : signals.completed;
+    if (next !== this.completion) this.playback.cancel(this.completion);
+    this.completion = next;
+    this.playback.trigger(next, now);
   }
 
   observe(now: number): Observation {
@@ -223,7 +248,7 @@ export class AggregateState {
     const summary = environments
       .map(
         (env) =>
-          `${env.id} (${env.local ? "local" : "remote"}) ${env.health}, ${env.activeThreads} active${env.confirmed ? "" : " (unconfirmed)"}, power ${env.power}`,
+          `${env.id} (${env.local ? "local" : "remote"}) ${env.health}, ${env.activeThreads} active, ${env.unreadCompletions} known unread${env.confirmed ? "" : " (unconfirmed)"}, power ${env.power}`,
       )
       .join("\n    ");
     const base = {
@@ -232,7 +257,7 @@ export class AggregateState {
       details: { health, activeThreads, environments },
     };
     if (!confirmed) {
-      this.playback.cancel(signals.completed);
+      this.playback.cancel(this.completion);
       return { ...base, signals: [signals.unknown] };
     }
     const all = [...this.environments.values()].flatMap((state) => [
@@ -240,25 +265,28 @@ export class AggregateState {
     ]);
     const current = all.filter(visible);
     if (current.some((t) => t.pendingRuntimeRequest !== null)) {
-      this.playback.cancel(signals.completed);
+      this.playback.cancel(this.completion);
       return { ...base, signals: [signals.input] };
     }
     if (current.some((t) => t.status === "failed")) {
-      this.playback.cancel(signals.completed);
+      this.playback.cancel(this.completion);
       return { ...base, signals: [signals.failed] };
     }
     if (this.finalCompletion && activeThreads)
-      this.playback.cancel(signals.completed);
+      this.playback.cancel(this.completion);
+    if (!activeThreads)
+      return {
+        ...base,
+        signals: environments.some((env) => env.unreadCompletions > 0)
+          ? [signals.unread]
+          : [],
+      };
     const remoteWorking = environments.some(
       (environment) => !environment.local && environment.activeThreads > 0,
     );
     return {
       ...base,
-      signals: remoteWorking
-        ? [signals.remote]
-        : activeThreads
-          ? [signals.local]
-          : [],
+      signals: [remoteWorking ? signals.remote : signals.local],
     };
   }
 }

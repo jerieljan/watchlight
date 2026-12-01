@@ -1,0 +1,7 @@
+off 90ms cosine
+3:#00E5FF 180ms ease; 4:#00E5FF 180ms ease; 2:#00E5FF 180ms ease 80ms; 5:#00E5FF 180ms ease 80ms
+1:#00E5FF 180ms ease; 6:#00E5FF 180ms ease; 0:#00E5FF 180ms ease 80ms; 7:#00E5FF 180ms ease 80ms
+3:#7700FF 180ms ease; 4:#7700FF 180ms ease; 2:#7700FF 180ms ease 80ms; 5:#7700FF 180ms ease 80ms
+1:#7700FF 180ms ease; 6:#7700FF 180ms ease; 0:#7700FF 180ms ease 80ms; 7:#7700FF 180ms ease 80ms
+#7700FF 3s
+#7700FF 60s

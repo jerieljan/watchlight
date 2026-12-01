@@ -1,5 +1,13 @@
 # Handoff
 
+## T3 unread completion display — 2026-12-01
+
+The local read-only T3 stream supplies the visit and completion times needed to detect an unread
+completion. Watchlight now retains both. After final completion the display holds steady purple
+while any eligible completion remains unread, then fades off. See
+[ADR-0019](adr/0019-unread-completions.md) and the [source evidence](sources.md). The user confirmed
+the unread completion light works in use.
+
 ## Readable output and memory-only history
 
 Restart the foreground controller once to use the new output. Use `watchlight --json` for the

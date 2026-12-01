@@ -7,6 +7,7 @@ const ThreadSchema = Schema.Struct({
   status: Schema.String,
   latestRunId: MaybeText,
   latestRunCompletedAt: Schema.optional(MaybeText),
+  lastVisitedAt: Schema.optional(MaybeText),
   latestRunStopRequested: Schema.optional(Schema.Boolean),
   activeRunId: MaybeText,
   activityRunStatus: Schema.optional(MaybeText),
