@@ -1,23 +1,26 @@
 import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { parse, type ParseError } from "jsonc-parser";
 import { parseBrightness, type BrightnessOptions } from "./brightness";
 
 import { loadEnvironments, type EnvironmentOptions } from "./modules/t3/config";
 import { string, boolean } from "./config-values";
-export const configDirectory = join(
-  process.env.XDG_CONFIG_HOME || join(homedir(), ".config"),
-  "watchlight",
-);
-export const bundledAnimations = fileURLToPath(
-  new URL("../assets/animations/", import.meta.url),
-);
+import {
+  configDirectory,
+  directoryKey,
+  stateDirectory,
+  systemConfigDirectories,
+} from "./paths";
+
 export interface Options extends BrightnessOptions {
   modules: {
     t3?: EnvironmentOptions[];
-    openclaw?: { directory: string; approvals: boolean; jobs: string[] };
+    openclaw?: {
+      directory: string;
+      legacyDirectory?: string;
+      approvals: boolean;
+      jobs: string[];
+    };
   };
   ledCount: 2 | 8 | undefined;
   duration: number | undefined;
@@ -26,13 +29,27 @@ export interface Options extends BrightnessOptions {
   json: boolean;
   device: string | undefined;
   devices: string[] | undefined;
-  animationDir: string;
+  animationDir: string | undefined;
 }
+
+function readConfig(paths: string[]) {
+  for (const path of paths) {
+    try {
+      return { path, text: readFileSync(path, "utf8") };
+    } catch {
+      // Continue through the configured base directories when a file cannot be read.
+    }
+  }
+  throw new Error(
+    "Cannot read required config.jsonc; check its path and permissions",
+  );
+}
+
 export function options(
   args: string[],
   selectedFile?: (path: string) => void,
 ): Options {
-  let path = join(configDirectory, "config.jsonc");
+  let explicitConfig: string | undefined;
   let consoleOnly = false;
   const flags: Record<string, unknown> = {};
   const values: Record<string, string> = {
@@ -67,33 +84,34 @@ export function options(
     if (!value || value.startsWith("--"))
       throw new Error(`Missing value for ${key}`);
     if (key === "--config") {
-      path = value;
+      explicitConfig = value;
     } else if (valueKey)
       flags[valueKey] =
         key === "--duration" || key === "--led-count" ? Number(value) : value;
   }
-  let saved: Record<string, unknown> = {};
+  const userConfig = join(configDirectory, "config.jsonc");
+  const { path, text } = readConfig(
+    explicitConfig
+      ? [explicitConfig]
+      : [
+          userConfig,
+          ...systemConfigDirectories.map((dir) => join(dir, "config.jsonc")),
+        ],
+  );
   selectedFile?.(path);
-  try {
-    const errors: ParseError[] = [];
-    const parsed: unknown = parse(readFileSync(path, "utf8"), errors, {
-      allowTrailingComma: true,
-    });
-    if (
-      errors.length ||
-      !parsed ||
-      typeof parsed !== "object" ||
-      Array.isArray(parsed)
-    )
-      throw new Error("Invalid config.jsonc object");
-    saved = parsed as Record<string, unknown>;
-  } catch (error) {
-    throw new Error(
-      error instanceof Error && !("code" in error)
-        ? error.message
-        : "Cannot read required config.jsonc; check its path and permissions",
-    );
-  }
+  const errors: ParseError[] = [];
+  const parsed: unknown = parse(text, errors, { allowTrailingComma: true });
+  if (
+    errors.length ||
+    !parsed ||
+    typeof parsed !== "object" ||
+    Array.isArray(parsed)
+  )
+    throw new Error("Invalid config.jsonc object");
+  const saved = parsed as Record<string, unknown>;
+  const profileDirectory = explicitConfig
+    ? resolve(dirname(path))
+    : configDirectory;
   if (
     ["environments", "url", "token", "localSession", "local"].some(
       (key) => key in saved,
@@ -178,6 +196,7 @@ export function options(
     ? {
         t3: loadEnvironments(
           path,
+          profileDirectory,
           saved.serversFile,
           flags,
           duration,
@@ -185,7 +204,7 @@ export function options(
         ),
       }
     : {};
-  const animationDir = string("animationDir", config) ?? bundledAnimations;
+  const animationDir = string("animationDir", config);
   return {
     ...parseBrightness(config),
     modules: {
@@ -194,7 +213,13 @@ export function options(
         ? {
             openclaw: {
               directory: join(
-                dirname(path),
+                stateDirectory,
+                "openclaw",
+                directoryKey(profileDirectory),
+                approvals ? "approvals" : "observer",
+              ),
+              legacyDirectory: join(
+                profileDirectory,
                 "modules/openclaw",
                 approvals ? "approvals" : "",
               ),
@@ -211,8 +236,9 @@ export function options(
     livePower: boolean("livePower", config),
     device: string("device", config),
     devices: devices as string[] | undefined,
-    animationDir: isAbsolute(animationDir)
-      ? animationDir
-      : join(dirname(path), animationDir),
+    animationDir:
+      animationDir === undefined || isAbsolute(animationDir)
+        ? animationDir
+        : join(dirname(path), animationDir),
   };
 }

@@ -2,9 +2,8 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Schema } from "effect";
 import type { Signal } from "./hub";
-import { controllerOwner, lockDirectory } from "./lifecycle";
+import { controllerOwner } from "./lifecycle";
 
-const snapshot = join(lockDirectory, "status.json");
 const statusRecord = Schema.Struct({
   worker: Schema.Number,
   updated: Schema.Number,
@@ -12,7 +11,6 @@ const statusRecord = Schema.Struct({
 });
 const decodeStatus = Schema.decodeUnknownSync(statusRecord);
 
-const endpointFile = join(lockDirectory, "reader.json");
 const decodeEndpoint = Schema.decodeUnknownSync(
   Schema.Struct({
     worker: Schema.Number,
@@ -37,7 +35,8 @@ export class LiveReports {
     if (this.history.length > 100) this.history.shift();
   }
 
-  listen() {
+  listen(lockDirectory: string) {
+    const endpointFile = join(lockDirectory, "reader.json");
     const token = crypto.randomUUID();
     const server = Bun.serve({
       hostname: "127.0.0.1",
@@ -107,14 +106,18 @@ export async function queryWorker(command: "status" | "logs") {
   if (!owner.launcher) throw new Error("The controller is shutting down.");
   let endpoint: ReturnType<typeof decodeEndpoint>;
   try {
-    endpoint = decodeEndpoint(JSON.parse(readFileSync(endpointFile, "utf8")));
+    endpoint = decodeEndpoint(
+      JSON.parse(
+        readFileSync(join(owner.lockDirectory, "reader.json"), "utf8"),
+      ),
+    );
   } catch {
     // Older workers published status snapshots. They have no log history.
     if (command === "logs")
       throw new Error(
         "Logs are unavailable. Restart an older controller once to enable in-memory logs.",
       );
-    return legacyStatus(owner.worker);
+    return legacyStatus(owner.lockDirectory, owner.worker);
   }
   if (
     endpoint.worker !== owner.worker ||
@@ -145,10 +148,12 @@ export async function queryWorker(command: "status" | "logs") {
   return response.text();
 }
 
-function legacyStatus(worker: number) {
+function legacyStatus(lockDirectory: string, worker: number) {
   let data: typeof statusRecord.Type;
   try {
-    data = decodeStatus(JSON.parse(readFileSync(snapshot, "utf8")));
+    data = decodeStatus(
+      JSON.parse(readFileSync(join(lockDirectory, "status.json"), "utf8")),
+    );
     if (data.worker !== worker) throw new Error();
   } catch {
     throw new Error(

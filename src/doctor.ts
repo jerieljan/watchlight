@@ -34,7 +34,7 @@ export function doctor(args: string[]) {
       yield* Effect.try({
         try: () =>
           console.log(
-            hasPrivateIdentity(openclaw.directory)
+            hasPrivateIdentity(openclaw.directory, openclaw.legacyDirectory)
               ? "OpenClaw identity files present with private permissions."
               : "OpenClaw identity or token missing. First launch may require pairing.",
           ),
@@ -70,7 +70,7 @@ export function doctor(args: string[]) {
         manifest,
       );
       console.log(
-        `${programs.size} animation files readable in ${config.animationDir}`,
+        `${programs.size} animation files readable${config.animationDir ? ` in ${config.animationDir}` : ""}`,
       );
     }
   });

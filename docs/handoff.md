@@ -1,5 +1,24 @@
 # Handoff
 
+## XDG base directories
+
+The `xdg-base-directories` branch adds XDG configuration and data search, moves the controller lock
+and status reader files into private runtime storage, and imports existing OpenClaw pairings into
+the state directory. See [ADR-0021](adr/0021-xdg-base-directories.md) for upgrade behavior.
+
+Formatting, lint, TypeScript, Markdown and the offline recovery command passed. Isolated CLI checks
+covered XDG precedence, relative path handling, private T3 config lookup, status and logs,
+stale-lock recovery, private permissions, and cleanup. An isolated controller from `master` remained
+readable and blocked startup and power recovery by the new CLI. Simulated Sidepulse accepted startup
+and off for both XDG and explicit animation directories, and acknowledged a recovery clear. Fixture
+pairing keys and tokens migrated byte for byte, with separate identities for observation and
+approvals. The checks used no live credentials, gateways or hardware.
+
+Review follow-up checks covered default system directories when XDG lists contain no absolute paths,
+the config file reported by `doctor`, and absolute OpenClaw migration paths from a relative
+`--config`. Status and logs ignore stale legacy locks. An isolated older controller remained
+queryable and continued to block startup and recovery. Incomplete locks report the path to inspect.
+
 ## Architecture diagram — 2026-12-02
 
 The [editable tldraw diagram](Watchlight%20architecture.tldraw) covers the system context,

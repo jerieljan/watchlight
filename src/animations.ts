@@ -1,18 +1,22 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
 import { applyBrightness } from "./brightness";
-import { bundledAnimations } from "./config";
 import { selectDisplays } from "./devices";
 import { animationFile } from "./output";
+import { animationDirectories } from "./paths";
 import { sidepulseCommand as command } from "./sidepulse";
 
 import type { Signal } from "./hub";
 export const startupDurationMs = (ledCount: 2 | 8) =>
   ledCount === 2 ? 1800 : 4720;
+const bundledAnimations = fileURLToPath(
+  new URL("../assets/animations/", import.meta.url),
+);
 
 export function loadPrograms(
-  directory: string,
+  directory: string | undefined,
   ledCount: 2 | 8,
   signals: readonly Signal[],
 ) {
@@ -26,20 +30,31 @@ export function loadPrograms(
     [...assets],
     ([preset, shared]) => {
       const filename = animationFile(preset, ledCount, shared);
-      const path = join(directory, filename);
+      const allowBundled = signals.some(
+        (s) => s.animation === preset && s.bundledFallback,
+      );
+      let path = directory ? join(directory, filename) : filename;
       return Effect.tryPromise({
         try: async () => {
-          const text = await Bun.file(path)
-            .text()
-            .catch((error: NodeJS.ErrnoException) => {
-              if (
-                error.code === "ENOENT" &&
-                signals.some((s) => s.animation === preset && s.bundledFallback)
-              )
-                return Bun.file(join(bundledAnimations, filename)).text();
-              throw error;
-            });
-          if (!text.trim() || text.length > 65536)
+          let text: string | undefined;
+          if (directory) {
+            text = await Bun.file(path)
+              .text()
+              .catch((error: NodeJS.ErrnoException) => {
+                if (error.code === "ENOENT" && allowBundled)
+                  return Bun.file(join(bundledAnimations, filename)).text();
+                throw error;
+              });
+          } else {
+            for (const base of [...animationDirectories, bundledAnimations]) {
+              path = join(base, filename);
+              text = await Bun.file(path)
+                .text()
+                .catch(() => undefined);
+              if (text !== undefined) break;
+            }
+          }
+          if (!text?.trim() || text.length > 65536)
             throw new Error("Invalid asset");
           return [preset, text] as const;
         },
@@ -68,7 +83,7 @@ export class AnimationOutput {
 
   static open(
     device: string,
-    directory: string,
+    directory: string | undefined,
     ledCount: 2 | 8,
     signals: readonly Signal[] = [],
     record?: (message: string) => void,

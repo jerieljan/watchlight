@@ -10,7 +10,10 @@ import { logStartup } from "./startup";
 import { PowerOutput } from "./power";
 import { LiveReports, explainSelection } from "./status";
 
-export async function runController(config: ResolvedOptions) {
+export async function runController(
+  config: ResolvedOptions,
+  lockDirectory: string,
+) {
   const stop = Effect.callback<void>((resume) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const cleanup = () => {
@@ -41,7 +44,7 @@ export async function runController(config: ResolvedOptions) {
       yield* Effect.acquireRelease(
         Effect.sync(() => {
           try {
-            return status.listen();
+            return status.listen(lockDirectory);
           } catch {
             console.error("Cannot open the local reader for status and logs.");
             return undefined;

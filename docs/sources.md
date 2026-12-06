@@ -1,5 +1,13 @@
 # Research sources
 
+## XDG Base Directory Specification
+
+Version 0.8 defines absolute overrides, user config and state defaults, ordered config and data
+search paths, and the private session runtime directory. It calls for a warning and a suitable
+replacement when the session runtime directory is unset. Watchlight leaves creation and lifecycle of
+the session directory to the operating system.
+[XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/)
+
 ## T3 unread Done indicator — 2026-12-01
 
 The local server reported `0.1.14-nightly.20261201.5550`. A read-only shell subscription returned

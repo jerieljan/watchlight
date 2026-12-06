@@ -104,7 +104,11 @@ export function openclawSource(
         };
         let credentials: ReturnType<typeof deviceCredentials>;
         try {
-          credentials = deviceCredentials(config.directory, scopes);
+          credentials = deviceCredentials(
+            config.directory,
+            scopes,
+            config.legacyDirectory,
+          );
         } catch {
           set("credential-error");
           console.error(

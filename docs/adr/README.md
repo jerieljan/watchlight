@@ -59,6 +59,9 @@ completion and idle behavior from ADR-0008.
 [ADR-0020: Show OpenClaw run outcomes and requests for attention](0020-openclaw-cues.md) extends the
 OpenClaw observer and keeps unread reminders specific to T3.
 
+[ADR-0021: Use XDG base directories](0021-xdg-base-directories.md) records configuration and data
+lookup, OpenClaw pairing migration, and the controller lock location.
+
 ## Superseded choices
 
 These are preserved in the relevant record's alternatives and consequences, not current defaults.

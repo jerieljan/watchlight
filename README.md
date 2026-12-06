@@ -69,22 +69,30 @@ the checkout in place and Bun on your `PATH`. If your shell cannot find `watchli
 For a first-time setup, copy both example files outside the repository:
 
 ```sh
-mkdir -p ~/.config/watchlight/modules/t3
-chmod 700 ~/.config/watchlight
-cp config.example.jsonc ~/.config/watchlight/config.jsonc
-cp servers.example.jsonc ~/.config/watchlight/modules/t3/servers.jsonc
-chmod 600 ~/.config/watchlight/modules/t3/servers.jsonc
+case "${XDG_CONFIG_HOME:-}" in
+  /*) watchlight_config="$XDG_CONFIG_HOME/watchlight" ;;
+  *)  watchlight_config="$HOME/.config/watchlight" ;;
+esac
+(umask 077; mkdir -p "$watchlight_config/modules/t3")
+cp config.example.jsonc "$watchlight_config/config.jsonc"
+install -m 600 servers.example.jsonc "$watchlight_config/modules/t3/servers.jsonc"
 ```
 
 T3 is the default built-in module. Set `"modules": []` in `config.jsonc` to disable it, or
 `"modules": ["t3"]` to enable it explicitly. The hub reads private T3 settings only when enabled.
-Use `$XDG_CONFIG_HOME/watchlight` if you set that environment variable. JSONC accepts comments and
-trailing commas. Restart after editing either file.
+JSONC accepts comments and trailing commas. Restart after editing either file.
 
-T3 first uses an explicit `serversFile` if set. Otherwise it checks `modules/t3/servers.jsonc`
-beside the general config, then uses the legacy sibling `servers.jsonc` if the module file is
-absent. Relative overrides resolve beside the selected general config. An unreadable or invalid
-selected file stops startup. The private file is required even with CLI connection overrides.
+Watchlight uses the first readable `watchlight/config.jsonc` in the user directory above, then in
+the directories listed in `XDG_CONFIG_DIRS` (default `/etc/xdg`). It reports an error if the
+selected file is invalid. Use `--config` to select a file directly. XDG environment paths must be
+absolute. Watchlight uses the default system directories when an XDG search list contains no
+absolute paths. If you previously used a relative XDG path, give its absolute path instead.
+
+T3 first uses an explicit `serversFile` if set. Otherwise it checks `modules/t3/servers.jsonc` in
+the user config directory, or beside an explicit `--config` file. It uses the legacy sibling
+`servers.jsonc` if the module file is absent. Relative overrides resolve beside the selected general
+config. An unreadable or invalid selected file stops startup. The private file is required even with
+CLI connection overrides.
 
 On each machine running T3, issue a dedicated read-only bearer credential using its CLI:
 
@@ -124,8 +132,11 @@ once after changing the list. Keep Sidepulse’s built-in T3 integration disable
 Watchlight connects to the local gateway on port 18789. On first pairing, supply the shared gateway
 token in the process environment as `WATCHLIGHT_OPENCLAW_BOOTSTRAP_TOKEN`. If approval is requested,
 review the Watchlight request with `openclaw devices list` and approve that request ID. The module
-stores its own signing key and device token under `modules/openclaw/` beside the selected config.
-Remove the bootstrap variable for subsequent launches.
+stores its signing key and device token under `$XDG_STATE_HOME/watchlight/openclaw/` (default
+`~/.local/state/watchlight/openclaw/`). On first launch after upgrading, Watchlight copies any
+existing private pairing files from `modules/openclaw/` beside the config into the state directory.
+The original files remain available for rollback. Remove the bootstrap variable for subsequent
+launches.
 
 The default pairing uses `operator.read`. Watchlight reads session metadata with message bodies
 disabled. Running work rolls yellow. The roll slows when all watched work is queued or paused. An
@@ -139,11 +150,11 @@ Two optional settings in `config.jsonc` enable amber attention cues:
 - `"openclawJobs": ["<job-id>"]` watches selected automations. An enabled job signals while its last
   meaningful result is `blocked` or `needs_attention`. A quiet check preserves that result. A later
   `progress` or `done` clears it.
-- `"openclawApprovals": true` watches visible execution and plugin approvals. Pair the separate
-  identity under `modules/openclaw/approvals/` using the first-pairing steps above. OpenClaw
-  requires `operator.approvals` in addition to `operator.read`. This permission can also resolve
-  approvals. Watchlight only lists them, checks every three seconds, and drops expired requests.
-  Turning the setting off selects the original read-only identity.
+- `"openclawApprovals": true` watches visible execution and plugin approvals. Pair a separate
+  approval identity using the first-pairing steps above. OpenClaw requires `operator.approvals` in
+  addition to `operator.read`. This permission can also resolve approvals. Watchlight only lists
+  them, checks every three seconds, and drops expired requests. Turning the setting off selects the
+  original read-only identity.
 
 ### Check the connection first
 
@@ -313,7 +324,7 @@ Power intent is separate from LED controls and animation.
   launch. Sidepulse does not automatically expire stale working reports.
 
 To release Watchlight's power claim after a crash or failed shutdown, run this from the same account
-with the same `XDG_CONFIG_HOME` as the controller:
+with the same configuration and runtime environment as the controller:
 
 ```sh
 watchlight recover
@@ -379,11 +390,14 @@ requires loopback and a duration of at most 300 seconds. The local CLI data dire
 correspond to the server. The launcher revokes its temporary ten-minute credential on normal exit or
 controller failure; forcible launcher loss leaves it to expire naturally.
 
-Animations default to this repository's `assets/animations` directory. Relative custom directory
-paths resolve beside the configuration file. Custom directories must include every selected preset,
-including the matching `cyan-scanner-{2,8}.LED` and `startup-ball-bounce-{2,8}.LED` assets for the
-chosen LED count. Custom directories may override the bundled waiting variants with
-`cyan-roll-slow-{2,8}.LED` and `cyan-scanner-slow-{2,8}.LED`.
+Watchlight looks for each animation under `watchlight/animations/` in `XDG_DATA_HOME` (default
+`~/.local/share`), then in `XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`). It uses the
+bundled `assets/animations` directory when none of those directories provides the file. An explicit
+`animationDir` or `--animation-dir` selects a custom directory. Relative custom paths resolve beside
+the configuration file. Custom directories must include every selected preset, including the
+matching `cyan-scanner-{2,8}.LED` and `startup-ball-bounce-{2,8}.LED` assets for the chosen LED
+count. Custom directories may override the bundled waiting variants with `cyan-roll-slow-{2,8}.LED`
+and `cyan-scanner-slow-{2,8}.LED`.
 
 ## Diagnostics and troubleshooting
 
@@ -400,10 +414,15 @@ Run these commands in a second terminal while Watchlight runs in the foreground 
 brightness, and power changes, plus accepted LED writes. Pings and identical power refreshes do not
 add entries. Each worker starts with an empty history and discards it on exit.
 
-Both `logs` and `status` use a read-only local connection. Use the same `XDG_CONFIG_HOME` as the
-controller. Watchlight writes private connection details once at startup. Log entries and status
-updates stay in memory, including during idle periods. Restart an older tmux controller once to
-enable this behavior. The status command can still read an older worker's existing snapshot.
+Both `logs` and `status` use a read-only local connection. Use the same `XDG_CONFIG_HOME` and
+`XDG_RUNTIME_DIR` as the controller. Watchlight stores the lock and private connection details under
+`$XDG_RUNTIME_DIR/watchlight/`. If that base is unset or unusable, Watchlight warns and uses a
+private directory in the system temporary location. Use the same `TMPDIR` if you rely on that
+fallback. Log entries and status updates stay in memory.
+
+When upgrading, stop the old controller before starting the new one. The new CLI can still query an
+already-running older controller through its lock in the configuration directory. Use the new CLI
+for controller commands after the upgrade.
 
 `doctor` reads settings from disk, so supply the same start options to inspect a custom setup, for
 example `watchlight doctor --config ./config.jsonc`. Device discovery and asset checks run when LED

@@ -9,12 +9,13 @@ import {
 import {
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   GatewayBrowserDeviceAuthLifecycle,
   type GatewayBrowserDeviceTokenStore,
@@ -48,14 +49,57 @@ export function sameScopes(
   );
 }
 
-export function hasPrivateIdentity(directory: string) {
-  privateEntry(directory, true);
-  const key = privateEntry(join(directory, keyName));
-  const token = privateEntry(join(directory, tokenName));
+export function hasPrivateIdentity(
+  directory: string,
+  legacyDirectory?: string,
+) {
+  const source = privateEntry(directory, true) ? directory : legacyDirectory;
+  if (!source || !privateEntry(source, true)) return false;
+  const key = privateEntry(join(source, keyName));
+  const token = privateEntry(join(source, tokenName));
   return Boolean(key && token);
 }
 
-export function deviceCredentials(directory: string, expectedScopes: string[]) {
+function migrateIdentity(directory: string, legacyDirectory: string) {
+  if (privateEntry(directory, true) || !privateEntry(legacyDirectory, true))
+    return;
+  const files = [keyName, tokenName].filter((name) =>
+    privateEntry(join(legacyDirectory, name)),
+  );
+  if (!files.length) return;
+  mkdirSync(dirname(directory), { recursive: true, mode: 0o700 });
+  const staging = mkdtempSync(join(dirname(directory), ".pairing-"));
+  try {
+    for (const name of files)
+      writeFileSync(
+        join(staging, name),
+        readFileSync(join(legacyDirectory, name)),
+        {
+          mode: 0o600,
+          flag: "wx",
+        },
+      );
+    try {
+      renameSync(staging, directory);
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (
+        (code !== "EEXIST" && code !== "ENOTEMPTY") ||
+        !privateEntry(directory, true)
+      )
+        throw error;
+    }
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+}
+
+export function deviceCredentials(
+  directory: string,
+  expectedScopes: string[],
+  legacyDirectory?: string,
+) {
+  if (legacyDirectory) migrateIdentity(directory, legacyDirectory);
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   privateEntry(directory, true);
   function read(name: string) {

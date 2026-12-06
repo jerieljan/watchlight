@@ -8,6 +8,19 @@ known limits.
 See the [ADR registry](adr/README.md) for decision rationale, and superseded choices. This document
 retains the detailed behavior and historical MVP context.
 
+## XDG base directories
+
+Resolve XDG roots before locating Watchlight files. Ignore relative environment paths and use the
+default system directories when a search list contains no absolute paths. Look up general
+configuration in the user root and then the ordered system roots. Look up default animations in the
+user data root, the ordered system data roots, and finally the bundled assets. The first readable
+file wins in both searches. Keep explicit paths and private T3 settings compatible with existing
+installs.
+
+OpenClaw credentials are persistent state and keep their existing profile separation. The controller
+lock and reader files are private runtime data. Upgrade behavior and the temporary runtime fallback
+are described in [ADR-0021](adr/0021-xdg-base-directories.md).
+
 ## Foreground output and history
 
 Use short, timestamped change messages for people and `--json` for the existing machine-readable

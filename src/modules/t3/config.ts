@@ -11,14 +11,17 @@ export interface EnvironmentOptions {
 }
 function readEntries(
   path: string,
+  privateDirectory: string,
   override: unknown,
   selectedFile?: (path: string) => void,
 ): unknown[] {
   try {
     let serversFile = override;
+    let base = dirname(path);
     if (serversFile === undefined) {
+      base = privateDirectory;
       const preferred = "modules/t3/servers.jsonc";
-      serversFile = lstatSync(join(dirname(path), preferred), {
+      serversFile = lstatSync(join(base, preferred), {
         throwIfNoEntry: false,
       })
         ? preferred
@@ -28,7 +31,7 @@ function readEntries(
       throw new Error("serversFile must be a nonempty path");
     const serversPath = isAbsolute(serversFile)
       ? serversFile
-      : join(dirname(path), serversFile);
+      : join(base, serversFile);
     selectedFile?.(serversPath);
     // URLs are private too. Check permissions before reading any contents.
     if (statSync(serversPath).mode & 0o077)
@@ -63,12 +66,13 @@ function readEntries(
 }
 export function loadEnvironments(
   path: string,
+  privateDirectory: string,
   override: unknown,
   flags: Record<string, unknown>,
   duration: number | undefined,
   selectedFile?: (path: string) => void,
 ) {
-  const entries = readEntries(path, override, selectedFile);
+  const entries = readEntries(path, privateDirectory, override, selectedFile);
   if (
     entries.length > 1 &&
     (process.env.T3_URL ||

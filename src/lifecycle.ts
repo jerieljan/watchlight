@@ -8,13 +8,12 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { Effect } from "effect";
-import { configDirectory } from "./config";
+import { configDirectory, runtimeProfile } from "./paths";
 import type { ResolvedOptions } from "./devices";
 import { AnimationOutput } from "./animations";
 import { PowerOutput } from "./power";
 
-export const lockDirectory = join(configDirectory, "controller.lock");
-const ownerFile = join(lockDirectory, "owner.json");
+const legacyLock = join(configDirectory, "controller.lock");
 
 function alive(pid: number) {
   try {
@@ -30,11 +29,11 @@ function alive(pid: number) {
   }
 }
 
-export function controllerOwner() {
+function readOwner(lockDirectory: string) {
   if (!lstatSync(lockDirectory, { throwIfNoEntry: false })) return undefined;
   let pids: unknown;
   try {
-    pids = JSON.parse(readFileSync(ownerFile, "utf8"));
+    pids = JSON.parse(readFileSync(join(lockDirectory, "owner.json"), "utf8"));
   } catch {
     // A launcher may still be writing its initial ownership record.
   }
@@ -48,32 +47,50 @@ export function controllerOwner() {
     )
   )
     throw new Error(
-      "Controller lock is incomplete; check its owner before recovery",
+      `Controller lock is incomplete at ${lockDirectory}. Check its owner before recovery.`,
     );
   const [launcher, worker] = pids as [number, number?];
   return {
+    lockDirectory,
     launcher: alive(launcher),
     worker: worker && alive(worker) ? worker : undefined,
   };
 }
 
+export function controllerOwner() {
+  const owner = readOwner(join(runtimeProfile(false), "controller.lock"));
+  if (owner?.launcher || owner?.worker) return owner;
+  const legacy = readOwner(legacyLock);
+  return legacy?.launcher || legacy?.worker ? legacy : owner;
+}
+
+function checkLegacyLock() {
+  const owner = readOwner(legacyLock);
+  if (owner?.launcher || owner?.worker)
+    throw new Error(
+      "A controller is already running with the previous lock location. Stop it before starting or recovering Watchlight.",
+    );
+}
+
 export function lockController() {
-  mkdirSync(configDirectory, { recursive: true, mode: 0o700 });
+  checkLegacyLock();
+  const profile = runtimeProfile(true);
+  const lockDirectory = join(profile, "controller.lock");
+  const ownerFile = join(lockDirectory, "owner.json");
   const claim = () => mkdirSync(lockDirectory, { mode: 0o700 });
   try {
     claim();
-  } catch {
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     // Serialize stale-lock recovery. An incomplete lock fails closed.
-    const recovery = join(configDirectory, "controller.recovery");
+    const recovery = join(profile, "controller.recovery");
     try {
       mkdirSync(recovery, { mode: 0o700 });
     } catch {
-      throw new Error(
-        "Controller lock recovery is already in progress; inspect the config directory",
-      );
+      throw new Error(`Cannot claim controller recovery. Inspect ${recovery}`);
     }
     try {
-      const owner = controllerOwner();
+      const owner = readOwner(lockDirectory);
       if (owner?.launcher || owner?.worker)
         throw new Error(
           "A controller is already running (or its lock cannot be safely recovered)",
@@ -95,11 +112,12 @@ export function lockController() {
   const release = () => rmSync(lockDirectory, { recursive: true });
   try {
     update();
+    checkLegacyLock();
   } catch (error) {
     release();
     throw error;
   }
-  return { update, release };
+  return { lockDirectory, update, release };
 }
 
 export function cleanup(config: ResolvedOptions) {

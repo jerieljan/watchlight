@@ -14,7 +14,7 @@ if (args.includes("--help")) {
        watchlight doctor [options] Check configuration, devices and assets without writing outputs
        watchlight check-recovery  Simulate a T3 outage and reconnect with OpenClaw active
        watchlight recover         Clear Watchlight's power scope while the controller is stopped
-Reads ~/.config/watchlight/config.jsonc (or XDG_CONFIG_HOME).
+Reads watchlight/config.jsonc from the XDG user and system config directories.
 Built-in modules: t3 (default) and openclaw (opt-in).
 T3 reads modules/t3/servers.jsonc or the existing sibling servers.jsonc.
 Optional serversFile overrides the private path, relative to the config.
@@ -96,8 +96,8 @@ are used by default. No service is installed and no settings are changed.`);
             try {
               lock.update(child.pid);
               child.send({
-                ...config,
-                modules,
+                config: { ...config, modules },
+                lockDirectory: lock.lockDirectory,
               });
             } catch {
               child.kill("SIGKILL");
