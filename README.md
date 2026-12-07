@@ -225,6 +225,18 @@ Selection is resolved once at startup. A live write failure stops the controller
 off on every selected display and clears the one power scope, even if one display is unavailable. It
 never redirects writes to another device. Restart after reconnecting or changing selection.
 
+### Resume after a Rex restart
+
+Start Watchlight normally in a Rex pane. A continuous run attached to the terminal lets Rex offer to
+restart the controller with the same arguments and working directory. Ctrl-C clears the offer. On
+restore, Watchlight reads its configuration again and reconnects to get current activity. Rex
+decides whether to restore the pane.
+
+Timed runs, operator commands, and runs using a temporary session, a T3 URL override, or a token
+from the environment do not register. Keep connection settings in the private configuration file for
+a resumable run. If the restored shell selects different configuration files, state storage, or
+animation search directories, Watchlight asks you to start it manually.
+
 ## Why this setup?
 
 I built this around T3 Code because that is where I manage my coding work across local and remote

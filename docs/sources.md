@@ -1,5 +1,12 @@
 # Research sources
 
+## Terminal program resume
+
+OSC 7577 lets the launcher report its PID, timestamp, argument vector, and working directory to the
+terminal. The terminal supplies a per-pane token to authenticate the record and chooses when to
+restore it. Explicit user exits clear the record. Terminal shutdown preserves it.
+[Rex Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume)
+
 ## XDG Base Directory Specification
 
 Version 0.8 defines absolute overrides, user config and state defaults, ordered config and data
