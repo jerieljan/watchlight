@@ -8,6 +8,11 @@ known limits.
 See the [ADR registry](adr/README.md) for decision rationale, and superseded choices. This document
 retains the detailed behavior and historical MVP context.
 
+## Terminal resume
+
+The foreground launcher owns the terminal resume record. A restore follows normal startup, including
+exclusive ownership and fresh observation. See [ADR-0022](adr/0022-terminal-resume.md).
+
 ## XDG base directories
 
 Resolve XDG roots before locating Watchlight files. Ignore relative environment paths and use the

@@ -78,6 +78,8 @@ These are preserved in the relevant record's alternatives and consequences, not 
 | Cyan roll for all working environments                                            | [Scanner when any remote work is busy](0009-locality-animation.md)                                                 |
 | Rainbow startup, then Ball Bounce without a fade                                  | [Ball Bounce with a 900 ms fade](0010-startup-animation.md)                                                        |
 
+[ADR-0022](0022-terminal-resume.md) records how a terminal can resume the foreground controller.
+
 ## Open work and evidence limits
 
 - Crank focus input and provider colors remain [proposed](0011-focus-and-provider-extensions.md).

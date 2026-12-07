@@ -6,7 +6,14 @@ import { prepareT3 } from "./modules/t3/credentials";
 import { resolveDisplays, type ResolvedOptions } from "./devices";
 import { cleanup, lockController } from "./lifecycle";
 
+import { canResume, resumeProfile, terminalResume } from "./program-resume";
+
+const resumeToken = process.env.OSC7577_TOKEN;
+delete process.env.OSC7577_TOKEN;
 const args = process.argv.slice(2);
+const restoring = args[0] === "--resume-profile";
+const expectedProfile = restoring ? args.splice(0, 2)[1] : undefined;
+let resume: ReturnType<typeof terminalResume>;
 if (args.includes("--help")) {
   console.log(`Usage: watchlight [--config path] [options]
        watchlight logs            Show recent changes from this controller run
@@ -38,26 +45,39 @@ Credentials: saved token or T3_TOKEN. You manage renewal. Bundled animations
 are used by default. No service is installed and no settings are changed.`);
 } else {
   // Install signal handlers before configuration, credentials, or device startup.
-  const stop = Effect.callback<void>((resume) => {
+  const stop = Effect.callback<void>((finish) => {
     const cleanup = () => {
-      process.off("SIGINT", end);
+      process.off("SIGINT", interrupt);
+      process.off("SIGHUP", end);
       process.off("SIGTERM", end);
     };
     const end = () => {
       cleanup();
-      resume(Effect.void);
+      finish(Effect.void);
     };
-    process.once("SIGINT", end);
+    const interrupt = () => {
+      resume?.clear();
+      end();
+    };
+    process.once("SIGINT", interrupt);
+    process.once("SIGHUP", end);
     process.once("SIGTERM", end);
     return Effect.sync(cleanup);
   });
   const launch = Effect.scoped(
     Effect.gen(function* () {
+      const files: string[] = [];
       const parsed = yield* Effect.try({
-        try: () => options(args),
+        try: () => options(args, (file) => files.push(file)),
         catch: (e) =>
           e instanceof Error ? e : new Error("Invalid configuration"),
       });
+      const eligible = canResume(args, parsed.duration);
+      const profile = resumeProfile(files);
+      if (restoring && (!eligible || expectedProfile !== profile))
+        return yield* Effect.fail(
+          new Error("Resume configuration changed. Start Watchlight manually."),
+        );
       const lock = yield* Effect.acquireRelease(
         Effect.try({
           try: lockController,
@@ -118,6 +138,21 @@ are used by default. No service is installed and no settings are changed.`);
             }
           }),
       );
+      if (eligible) {
+        resume = terminalResume(resumeToken, [
+          process.execPath,
+          fileURLToPath(import.meta.url),
+          "--resume-profile",
+          profile,
+          ...args,
+        ]);
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            resume?.close();
+            resume = undefined;
+          }),
+        );
+      }
       const code = yield* Effect.promise(() => child.exited);
       if (code !== 0)
         return yield* Effect.fail(

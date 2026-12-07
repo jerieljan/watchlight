@@ -1,5 +1,13 @@
 # Handoff
 
+## Terminal resume
+
+The `rex-program-resume` branch adds OSC 7577 reporting to the foreground launcher. Isolated
+pseudo-terminal checks verified the signed start and clear records, launcher PID, arguments, working
+directory, re-registration on continue, and retention on hangup and termination. Replaying the
+decoded command started a fresh controller. A changed state directory blocked replay. A restart of
+the Rex application with a live controller remains unverified.
+
 ## XDG base directories
 
 The `xdg-base-directories` branch adds XDG configuration and data search, moves the controller lock
