@@ -10,7 +10,12 @@ const unreadFade = {
 } as const satisfies Signal;
 
 export const signals = {
-  unknown: { id: "t3.unknown", priority: 60, animation: "purple-idle" },
+  unknown: {
+    id: "t3.unknown",
+    priority: 60,
+    animation: "yellow-idle",
+    bundledFallback: true,
+  },
   input: {
     id: "t3.input",
     priority: 50,

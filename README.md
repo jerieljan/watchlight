@@ -139,7 +139,7 @@ The original files remain available for rollback. Remove the bootstrap variable 
 launches.
 
 The default pairing uses `operator.read`. Watchlight reads session metadata with message bodies
-disabled. Running work rolls yellow. The roll slows when all watched work is queued or paused. An
+disabled. Running work rolls orange. The roll slows when all watched work is queued or paused. An
 observed top-level run that succeeds plays the completion cue once and fades. Other active work then
 resumes. A failed or timed-out top-level run shows ember until the session starts work again or the
 failure clears. An OpenClaw completion has no unread reminder. OpenClaw contributes no power claim.
@@ -278,7 +278,7 @@ Their equivalents in the SidePulse settings is as follows:
 | Any remote work                   | Cyan scanner                 |
 | Input or approval needed          | Amber pulse                  |
 | Error                             | Ember                        |
-| Unknown or unavailable            | Purple idle                  |
+| Unknown or unavailable            | Yellow pulse                 |
 | Successful completion             | Cyan/purple fill, hold, fade |
 | Unread completion, otherwise idle | Steady purple                |
 | Idle with no unread completions   | Off                          |
@@ -286,6 +286,8 @@ Their equivalents in the SidePulse settings is as follows:
 Unknown status takes priority and suppresses completion flashes. Pending input and errors also take
 priority over completion and working animations. Idle remote servers do not select the scanner.
 Background work follows the same locality rule.
+
+The yellow pulse starts with two seconds of darkness, then fades up over two seconds and repeats.
 
 When every active T3 thread is waiting for another thread or an explicitly awaited background
 command or monitor, the working animation runs at half speed. Pro keeps its local roll or remote
@@ -411,6 +413,10 @@ matching `cyan-scanner-{2,8}.LED` and `startup-ball-bounce-{2,8}.LED` assets for
 count. Custom directories may override the bundled waiting variants with `cyan-roll-slow-{2,8}.LED`
 and `cyan-scanner-slow-{2,8}.LED`.
 
+The T3 unavailable and OpenClaw work cues use `yellow-idle-{2,8}.LED`, `orange-roll-{2,8}.LED`, and
+`orange-roll-slow-{2,8}.LED`. Each uses the bundled program if the custom directory lacks the new
+filename. Use the new names for custom overrides.
+
 ## Diagnostics and troubleshooting
 
 Run these commands in a second terminal while Watchlight runs in the foreground or in tmux:
@@ -454,9 +460,9 @@ Tokens, connection URLs, titles, and conversation content are not logged. T3 she
 contain conversation previews; the decoder discards unrelated fields, so read-only access is broader
 than status-only access.
 
-- **Purple display:** inspect environment health diagnostics. Check credentials, reachability, and
-  installed-version compatibility. Counts for unavailable environments are cached, not confirmed
-  current activity.
+- **Pulsing yellow display:** inspect environment health diagnostics. Check credentials,
+  reachability, and installed-version compatibility. Counts for unavailable environments are cached,
+  not confirmed current activity.
 - **Configuration permission error:** apply `chmod 600` to the private file containing tokens.
 - **Device mismatch or missing assets:** check `sidepulse list --json`, `ledCount`, the
   mount/selector, and custom animation directory contents.

@@ -299,7 +299,9 @@ for working output whenever remote work remains:
    completion remains unread. Fade off over 900 ms after the last one is read.
 
 Use the supplied `sidepulse-current-profile.json` for other animation choices: waiting for input
-uses `amber-pulse`, errors use `ember-idle`, and unknown state uses `purple-idle`. The profile names
+uses `amber-pulse` and errors use `ember-idle`. T3 unknown or disconnected status uses
+`yellow-idle`. OpenClaw work uses `orange-roll` or `orange-roll-slow` for queued or paused work. See
+[ADR-0023](adr/0023-unknown-and-openclaw-colors.md) for these palette changes. The profile names
 `lid-open`/`lid-closed` for physical lid events; implementing those events is separate from playing
 `lid-open` on task completion. Custom display mode disables Sidepulse's automatic physical-lid
 animations for this device, so their replacement remains a later integration decision. The user's

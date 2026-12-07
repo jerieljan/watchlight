@@ -1,5 +1,15 @@
 # Handoff
 
+## Animation colors
+
+T3 unknown or disconnected status now pulses yellow. OpenClaw working and waiting now roll orange.
+Both display models retain their previous timing and LED layout. See
+[ADR-0023](adr/0023-unknown-and-openclaw-colors.md) for the new custom override filenames.
+
+The offline recovery check passed. Direct checks covered the bundled palette, custom overrides, and
+fallback to the bundled files on Dot and Pro. Sidepulse dry runs passed for all six files. Physical
+playback remains unverified. Restart the foreground controller to load the new palette.
+
 ## Terminal resume
 
 The `rex-program-resume` branch adds OSC 7577 reporting to the foreground launcher. Isolated

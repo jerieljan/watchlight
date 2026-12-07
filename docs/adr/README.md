@@ -80,6 +80,9 @@ These are preserved in the relevant record's alternatives and consequences, not 
 
 [ADR-0022](0022-terminal-resume.md) records how a terminal can resume the foreground controller.
 
+[ADR-0023](0023-unknown-and-openclaw-colors.md) assigns yellow to unavailable T3 status and orange
+to OpenClaw work.
+
 ## Open work and evidence limits
 
 - Crank focus input and provider colors remain [proposed](0011-focus-and-provider-extensions.md).

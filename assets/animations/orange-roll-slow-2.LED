@@ -1,0 +1,3 @@
+off 640ms cosine
+0:#FF7000 1520ms pulse 0ms; 1:#FF7000 1520ms pulse 520ms
+repeat

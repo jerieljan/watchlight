@@ -1,11 +1,16 @@
 import type { Signal } from "../../hub";
 
 export const signals = {
-  working: { id: "openclaw.working", priority: 20, animation: "yellow-roll" },
+  working: {
+    id: "openclaw.working",
+    priority: 20,
+    animation: "orange-roll",
+    bundledFallback: true,
+  },
   waiting: {
     id: "openclaw.working",
     priority: 20,
-    animation: "yellow-roll-slow",
+    animation: "orange-roll-slow",
     bundledFallback: true,
   },
   completed: {
