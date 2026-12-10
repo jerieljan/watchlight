@@ -32,12 +32,7 @@ export class Roster {
       rows.map((row) => {
         if (typeof row.key !== "string") throw new Error("Invalid session row");
         return [
-          JSON.stringify([
-            row.agentId,
-            row.key,
-            row.sessionId,
-            row.lifecycleRevision,
-          ]),
+          JSON.stringify([row.agentId, row.key, row.sessionId]),
           row,
         ] as const;
       }),

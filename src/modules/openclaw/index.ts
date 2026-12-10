@@ -20,6 +20,7 @@ const listParams = {
   includeLastMessage: false,
   includeDerivedTitles: false,
 };
+const maxSessionPages = 50;
 
 const identity = {
   id: "gateway-client",
@@ -205,7 +206,10 @@ export function openclawSource(
               if (stamp !== generation) return;
               const rows = [...list.sessions];
               let offset = 0;
+              let pages = 1;
               while (list.hasMore) {
+                if (pages >= maxSessionPages)
+                  throw new Error("Too many session pages");
                 if (
                   typeof list.nextOffset !== "number" ||
                   !Number.isSafeInteger(list.nextOffset) ||
@@ -219,6 +223,7 @@ export function openclawSource(
                 });
                 if (stamp !== generation) return;
                 rows.push(...list.sessions);
+                pages++;
               }
               const state = roster.update(rows);
               waiting = state.waiting;
@@ -376,6 +381,11 @@ export function openclawSource(
                 /^[A-Z_]+$/.test(details?.code ?? "") ? details?.code : "",
               );
             }
+          } else {
+            set("unavailable");
+            console.error(
+              `[openclaw] Connection setup failed (${error.name || "Error"}); check gateway and local credentials`,
+            );
           }
         }
         const reconcile = setInterval(() => {

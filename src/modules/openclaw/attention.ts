@@ -7,12 +7,13 @@ export async function readJobs(request: Request, jobs: readonly string[]) {
   const results = await Promise.allSettled(
     jobs.map(async (id) => {
       const job = await request<{
-        enabled: boolean;
-        state: { lastMeaningfulResult?: { outcome: string } };
+        enabled?: boolean;
+        state?: { lastMeaningfulResult?: { outcome?: string } };
       }>("cron.get", { id });
-      const outcome = job.state.lastMeaningfulResult?.outcome;
-      return (
-        job.enabled && (outcome === "needs_attention" || outcome === "blocked")
+      const outcome = job?.state?.lastMeaningfulResult?.outcome;
+      return Boolean(
+        job?.enabled &&
+          (outcome === "needs_attention" || outcome === "blocked"),
       );
     }),
   );
