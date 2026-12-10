@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">Watchlight</title>
+  <rect x="12" y="2" width="40" height="60" rx="16" fill="#21192c"/>
+  <g stroke-width="3">
+    <circle cx="32" cy="20" r="9" fill="#65F4EB" stroke="#B8FFF8"/>
+    <circle cx="32" cy="44" r="9" fill="#A020F0" stroke="#D69AFF"/>
+  </g>
+</svg>
