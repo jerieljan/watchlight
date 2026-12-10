@@ -53,7 +53,7 @@ function credentials(config: EnvironmentOptions) {
         "--ttl",
         "10m",
         "--label",
-        "sidepulse-console-mvp",
+        "watchlight-local-session",
         "--json",
       ]);
       return yield* Effect.try({

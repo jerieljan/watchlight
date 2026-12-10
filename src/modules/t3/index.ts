@@ -1,10 +1,11 @@
 import { Effect } from "effect";
+import { T3ConfigError } from "../../errors";
 import type { Hub, Source } from "../../hub";
 import type { EnvironmentOptions } from "./config";
-import { AggregateState } from "./state";
 import { follow } from "./connection";
-import { RecoverySignals } from "./recovery";
 import { signals } from "./manifest";
+import { RecoverySignals } from "./recovery";
+import { AggregateState } from "./state";
 
 export function t3Source(environments: EnvironmentOptions[], hub: Hub): Source {
   const state = new AggregateState(environments, hub);
@@ -23,7 +24,11 @@ export function t3Source(environments: EnvironmentOptions[], hub: Hub): Source {
           const subscriptions = environments.map((environment) => {
             const activity = state.environments.get(environment.id);
             if (!activity || !environment.token)
-              throw new Error("Missing environment state or credential");
+              return Effect.fail(
+                new T3ConfigError({
+                  message: "Missing environment state or credential",
+                }),
+              );
             return follow(
               new URL(environment.url),
               environment.token,

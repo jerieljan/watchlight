@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { T3ProtocolError, T3TransientError } from "../../errors";
 import {
   decodeConfig,
   decodeEvent,
@@ -6,18 +7,13 @@ import {
   decodeSession,
   decodeTicket,
 } from "./protocol";
-import { reconnectDelay, type RecoverySignals } from "./recovery";
+import { type RecoverySignals, reconnectDelay } from "./recovery";
 import type { ActivityState } from "./state";
 
-export class ConnectionError extends Error {
-  constructor(
-    message: string,
-    readonly retryable = true,
-  ) {
-    super(message);
-  }
-}
-const safeFailure = (message: string) => new ConnectionError(message);
+export type T3ConnectionError = T3TransientError | T3ProtocolError;
+
+const transientFailure = (message: string) => new T3TransientError({ message });
+const protocolFailure = (message: string) => new T3ProtocolError({ message });
 
 function getJson(base: URL, path: string, token: string, method = "GET") {
   return Effect.tryPromise({
@@ -31,17 +27,18 @@ function getJson(base: URL, path: string, token: string, method = "GET") {
         signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
         redirect: "error",
       });
-      if (!response.ok)
-        throw new ConnectionError(
-          `T3 request failed with HTTP ${response.status}`,
-          response.status !== 401 && response.status !== 403,
-        );
+      if (!response.ok) {
+        const message = `T3 request failed with HTTP ${response.status}`;
+        throw response.status === 401 || response.status === 403
+          ? protocolFailure(message)
+          : transientFailure(message);
+      }
       return response.json() as Promise<unknown>;
     },
-    catch: (error) =>
-      error instanceof ConnectionError
+    catch: (error): T3ConnectionError =>
+      error instanceof T3TransientError || error instanceof T3ProtocolError
         ? error
-        : safeFailure("T3 request failed"),
+        : transientFailure("T3 request failed"),
   });
 }
 
@@ -69,10 +66,7 @@ export function connect(
         }
       },
       catch: () =>
-        new ConnectionError(
-          "A session with only orchestration:read is required",
-          false,
-        ),
+        protocolFailure("A session with only orchestration:read is required"),
     });
     const ticketValue = yield* getJson(
       base,
@@ -82,15 +76,14 @@ export function connect(
     );
     const ticket = yield* Effect.try({
       try: () => decodeTicket(ticketValue).ticket,
-      catch: () =>
-        new ConnectionError("Unsupported WebSocket ticket response", false),
+      catch: () => protocolFailure("Unsupported WebSocket ticket response"),
     });
     const url = new URL("/ws", base);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     url.searchParams.set("wsTicket", ticket);
     url.searchParams.set("orchestrationProtocol", "2");
     url.searchParams.set("clientCapabilities", "settingsSecretReferences");
-    yield* Effect.callback<void, ConnectionError>((resume) => {
+    yield* Effect.callback<void, T3ConnectionError>((resume) => {
       const ws = new WebSocket(url);
       let ended = false;
       let subscribed = false;
@@ -107,7 +100,7 @@ export function connect(
         ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
         ws.close();
       };
-      const finish = (error: ConnectionError) => {
+      const finish = (error: T3ConnectionError) => {
         if (ended) return;
         // Callback cleanup runs on interruption, not on a resumed failure.
         // Close failed sockets and heartbeats before retrying or isolating them.
@@ -116,8 +109,20 @@ export function connect(
         changed();
         resume(Effect.fail(error));
       };
-      const send = (message: object) => ws.send(JSON.stringify(message));
-      ws.onopen = () =>
+      const send = (
+        message: object,
+        failureMessage = "T3 socket send failed",
+      ) => {
+        if (ended) return false;
+        try {
+          ws.send(JSON.stringify(message));
+          return true;
+        } catch {
+          finish(transientFailure(failureMessage));
+          return false;
+        }
+      };
+      ws.onopen = () => {
         send({
           _tag: "Request",
           id: "1",
@@ -125,6 +130,7 @@ export function connect(
           payload: {},
           headers: [],
         });
+      };
       ws.onmessage = (event) => {
         if (ended) return;
         lastMessage = performance.now();
@@ -138,14 +144,12 @@ export function connect(
               probe = undefined;
             }
             if (frame._tag === "Ping") {
-              send({ _tag: "Pong" });
+              if (!send({ _tag: "Pong" })) return;
               continue;
             }
             if (frame._tag === "Pong") continue;
             if (frame._tag === "Exit" || frame._tag === "Defect") {
-              finish(
-                new ConnectionError("T3 subscription ended or was rejected"),
-              );
+              finish(transientFailure("T3 subscription ended or was rejected"));
               return;
             }
             if (frame._tag !== "Chunk" || !frame.requestId || !frame.values)
@@ -156,67 +160,68 @@ export function connect(
                 console.error(
                   `[${state.id}] T3 ${config.config.environment.serverVersion}; protocol 2; read-only activity stream`,
                 );
-                send({
-                  _tag: "Request",
-                  id: "2",
-                  tag: "orchestration.subscribeShell",
-                  headers: [],
-                  payload: {
-                    requestCompletionMarker: true,
-                    ...(state.sequence === undefined
-                      ? {}
-                      : { afterSequence: state.sequence }),
-                  },
-                });
+                if (
+                  !send({
+                    _tag: "Request",
+                    id: "2",
+                    tag: "orchestration.subscribeShell",
+                    headers: [],
+                    payload: {
+                      requestCompletionMarker: true,
+                      ...(state.sequence === undefined
+                        ? {}
+                        : { afterSequence: state.sequence }),
+                    },
+                  })
+                )
+                  return;
                 subscribed = true;
               } else if (frame.requestId === "2") {
                 const update = decodeEvent(value);
                 state.apply(update, performance.now());
                 if (update.kind === "synchronized") synchronized();
                 if (update.kind === "snapshot-required") {
-                  finish(new ConnectionError("T3 requires a fresh snapshot"));
+                  finish(transientFailure("T3 requires a fresh snapshot"));
                   return;
                 }
               }
             }
             changed();
-            send({ _tag: "Ack", requestId: frame.requestId });
+            if (!send({ _tag: "Ack", requestId: frame.requestId })) return;
           }
         } catch {
           // Never include frames, URLs, server error bodies or tokens in diagnostics.
           finish(
-            new ConnectionError(
+            protocolFailure(
               "Unsupported T3 stream data; check server compatibility",
-              false,
             ),
           );
         }
       };
-      ws.onerror = () => finish(safeFailure("T3 socket error"));
-      ws.onclose = () => finish(safeFailure("T3 socket closed"));
+      ws.onerror = () => finish(transientFailure("T3 socket error"));
+      ws.onclose = () => finish(transientFailure("T3 socket closed"));
       unsubscribe = recovery.subscribe((reason) => {
         if (ended || probe) return;
         if (state.health !== "live" || ws.readyState !== WebSocket.OPEN) {
-          finish(safeFailure(`T3 synchronization interrupted: ${reason}`));
+          finish(transientFailure(`T3 synchronization interrupted: ${reason}`));
           return;
         }
         console.error(`[${state.id}] ${reason}; checking T3 connection`);
         probe = setTimeout(
-          () => finish(safeFailure("T3 recovery probe timed out")),
+          () => finish(transientFailure("T3 recovery probe timed out")),
           15_000,
         );
-        try {
-          send({ _tag: "Ping" });
-        } catch {
-          finish(safeFailure("T3 recovery probe failed"));
-        }
+        send({ _tag: "Ping" }, "T3 recovery probe failed");
       });
       heartbeat = setInterval(() => {
         const now = performance.now();
-        if (state.health !== "live" && now - started > 15_000) {
-          finish(safeFailure("T3 synchronization timed out"));
+        if (
+          state.health !== "live" &&
+          (now - lastMessage > 15_000 || now - started > 60_000)
+        ) {
+          finish(transientFailure("T3 synchronization timed out"));
         } else if (!probe && now - lastMessage > 45_000) {
-          finish(safeFailure("T3 heartbeat timed out"));
+          finish(transientFailure("T3 heartbeat timed out"));
         } else if (ws.readyState === WebSocket.OPEN) send({ _tag: "Ping" });
       }, 5_000);
       return Effect.sync(cleanup);
@@ -243,7 +248,8 @@ export function follow(
       if (result._tag === "Success") return;
       state.disconnected();
       changed();
-      if (!result.failure.retryable) return yield* Effect.fail(result.failure);
+      if (result.failure._tag !== "T3TransientError")
+        return yield* Effect.fail(result.failure);
       if (liveSince !== undefined && performance.now() - liveSince >= 30_000)
         attempts = 0;
       const delay = reconnectDelay(attempts);

@@ -38,7 +38,14 @@ const Sequence = Schema.Number.check(
   Schema.isGreaterThanOrEqualTo(0),
 );
 const Location = Schema.Literals(["active", "archive"]);
-const EventSchema = Schema.Union([
+const strictKinds = new Set([
+  "snapshot",
+  "synchronized",
+  "snapshot-required",
+  "thread.updated",
+  "thread.removed",
+]);
+const KnownEventSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("snapshot"),
     snapshot: Schema.Struct({
@@ -74,8 +81,32 @@ const EventSchema = Schema.Union([
     sequence: Sequence,
   }),
 ]);
-export type ShellEvent = typeof EventSchema.Type;
-export const decodeEvent = Schema.decodeUnknownSync(EventSchema);
+const UnknownSequencedSchema = Schema.Struct({
+  kind: Schema.String.check(
+    Schema.makeFilter((kind) => !strictKinds.has(kind)),
+  ),
+  sequence: Sequence,
+});
+export type ShellEvent =
+  | typeof KnownEventSchema.Type
+  | { readonly kind: "ignored"; readonly sequence: number };
+const decodeKnownEvent = Schema.decodeUnknownSync(KnownEventSchema);
+const decodeUnknownSequenced = Schema.decodeUnknownSync(UnknownSequencedSchema);
+export function decodeEvent(input: unknown): ShellEvent {
+  if (
+    input &&
+    typeof input === "object" &&
+    "kind" in input &&
+    typeof input.kind === "string" &&
+    !strictKinds.has(input.kind) &&
+    input.kind !== "project.updated" &&
+    input.kind !== "project.removed"
+  ) {
+    const unknown = decodeUnknownSequenced(input);
+    return { kind: "ignored", sequence: unknown.sequence };
+  }
+  return decodeKnownEvent(input);
+}
 export const decodeFrame = Schema.decodeUnknownSync(
   Schema.Struct({
     _tag: Schema.String,

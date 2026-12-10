@@ -176,8 +176,7 @@ export class ActivityState {
     const unknown = all.some(
       (t) =>
         !knownStates.has(t.status) ||
-        (t.activityRunStatus != null &&
-          !workingStates.has(t.activityRunStatus)),
+        (t.activityRunStatus != null && !knownStates.has(t.activityRunStatus)),
     );
     const confirmed = this.health === "live" && !unknown;
     if (confirmed) {
