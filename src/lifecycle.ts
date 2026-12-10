@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { Effect } from "effect";
+import { CleanupError } from "./errors";
 import { configDirectory, runtimeProfile } from "./paths";
 import type { ResolvedOptions } from "./devices";
 import { AnimationOutput } from "./animations";
@@ -125,13 +126,13 @@ export function cleanup(config: ResolvedOptions) {
   const power = config.livePower
     ? new PowerOutput(config.json).close()
     : Effect.void;
-  const attempt = <A>(effect: Effect.Effect<A, Error>, message: string) =>
+  const attempt = <A, E>(effect: Effect.Effect<A, E>, message: string) =>
     effect.pipe(
       Effect.match({
-        onSuccess: () => {},
+        onSuccess: () => undefined as string | undefined,
         onFailure: () => {
-          process.exitCode = 1;
           console.error(message);
+          return message;
         },
       }),
     );
@@ -155,5 +156,19 @@ export function cleanup(config: ResolvedOptions) {
         : []),
     ],
     { concurrency: "unbounded" },
+  ).pipe(
+    Effect.flatMap((results) => {
+      const failures = results.filter(
+        (message): message is string => message !== undefined,
+      );
+      return failures.length
+        ? Effect.fail(
+            new CleanupError({
+              message: failures[0] ?? "Cleanup failed",
+              failures,
+            }),
+          )
+        : Effect.void;
+    }),
   );
 }

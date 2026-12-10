@@ -78,7 +78,7 @@ export function applyBrightness(program: string, percent: number): string {
   if (value === 255) return program;
   let found = false;
   const scaled = program.replace(
-    /^\s*brightness\s+(\d+)\s*$/gim,
+    /^[ \t]*brightness[ \t]+(\d+)[ \t]*$/gim,
     (_line, authored: string) => {
       found = true;
       return `brightness ${Math.round((Math.min(255, Number(authored)) * value) / 255)}`;

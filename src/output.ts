@@ -19,6 +19,9 @@ const activity: Record<string, string> = {
   "t3.remote": "T3 working remotely",
   "t3.local": "T3 working locally",
   "openclaw.working": "OpenClaw active",
+  "openclaw.completed": "OpenClaw run completed",
+  "openclaw.failed": "OpenClaw run failed",
+  "openclaw.attention": "OpenClaw needs attention",
 };
 
 export const animationFile = (

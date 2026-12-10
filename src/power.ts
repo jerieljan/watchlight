@@ -1,4 +1,5 @@
-import { Effect, Schema } from "effect";
+import { Effect, Schedule, Schema } from "effect";
+import { PowerReportError } from "./errors";
 import { sidepulseCommand } from "./sidepulse";
 import type { Power } from "./hub";
 
@@ -7,6 +8,7 @@ const acknowledgement = Schema.decodeUnknownSync(
 );
 export const powerScope = "sidepulse-t3code";
 type ReportState = "working" | "idle" | "clear";
+const retryDelayMs = 5_000;
 
 export function nextPowerReport(
   intent: Power,
@@ -26,6 +28,8 @@ export class PowerOutput {
   private previous: ReportState | undefined;
   private lastSent = -Infinity;
   private acceptedAt: string | undefined;
+  private retryAfter = -Infinity;
+  private degraded = false;
   get lastAccepted() {
     return this.previous ? `${this.previous} at ${this.acceptedAt}` : undefined;
   }
@@ -45,13 +49,18 @@ export class PowerOutput {
       yield* Effect.try({
         try: () => acknowledgement(JSON.parse(response)),
         catch: () =>
-          new Error("Sidepulse did not acknowledge the power report"),
+          new PowerReportError({
+            message: "Sidepulse did not acknowledge the power report",
+          }),
       });
       const changed = self.previous !== state;
+      const recovered = self.degraded;
       self.previous = state;
       self.lastSent = now;
+      self.retryAfter = -Infinity;
+      self.degraded = false;
       self.acceptedAt = new Date().toISOString();
-      if (changed) {
+      if (changed || recovered) {
         const message =
           state === "clear"
             ? `Sidepulse cleared Watchlight's ${powerScope} power claim.`
@@ -73,12 +82,25 @@ export class PowerOutput {
 
   update(power: Power, now: number) {
     const report = nextPowerReport(power, this.previous, now - this.lastSent);
-    return report ? this.send(report, now) : Effect.void;
+    if (!report || now < this.retryAfter) return Effect.void;
+    return this.send(report, now).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          this.retryAfter = performance.now() + retryDelayMs;
+          if (!this.degraded) {
+            this.degraded = true;
+            const message = `Power report degraded (${error.message}); retrying while monitoring continues`;
+            this.record?.(message);
+            console.error(`${new Date().toISOString()} ${message}`);
+          }
+        }),
+      ),
+    );
   }
 
   close() {
     return this.send("clear", performance.now()).pipe(
-      Effect.retry({ times: 2 }),
+      Effect.retry({ times: 2, schedule: Schedule.spaced("500 millis") }),
     );
   }
 }

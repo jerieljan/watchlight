@@ -92,6 +92,8 @@ function usableTempDirectory(path: string, uid: number) {
   }
 }
 
+let warnedRuntimeFallback = false;
+
 export function runtimeProfile(create: boolean) {
   const uid = process.geteuid?.();
   if (uid === undefined) throw new Error("Watchlight requires a Unix user ID");
@@ -116,9 +118,12 @@ export function runtimeProfile(create: boolean) {
     if (!usableTempDirectory(parent, uid))
       throw new Error("Cannot find a safe temporary directory for Watchlight");
     base = join(parent, `${app}-${uid}`);
-    console.error(
-      `Warning: XDG_RUNTIME_DIR is unset or unusable. Using ${base}.`,
-    );
+    if (create && !warnedRuntimeFallback) {
+      warnedRuntimeFallback = true;
+      console.error(
+        `Warning: XDG_RUNTIME_DIR is unset or unusable. Using ${base}.`,
+      );
+    }
   }
   const profile = join(base, directoryKey(configDirectory));
   if (privateDirectory(base, uid, create))

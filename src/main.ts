@@ -1,11 +1,11 @@
 #!/usr/bin/env bun
 import { fileURLToPath } from "node:url";
-import { Cause, Effect } from "effect";
+import { Effect } from "effect";
 import { options } from "./config";
-import { prepareT3 } from "./modules/t3/credentials";
-import { resolveDisplays, type ResolvedOptions } from "./devices";
+import { type ResolvedOptions, resolveDisplays } from "./devices";
+import { ControllerError, reportExitFailure } from "./errors";
 import { cleanup, lockController } from "./lifecycle";
-
+import { prepareT3 } from "./modules/t3/credentials";
 import { canResume, resumeProfile, terminalResume } from "./program-resume";
 
 const resumeToken = process.env.OSC7577_TOKEN;
@@ -45,56 +45,88 @@ Credentials: saved token or T3_TOKEN. You manage renewal. Bundled animations
 are used by default. No service is installed and no settings are changed.`);
 } else {
   // Install signal handlers before configuration, credentials, or device startup.
+  // Keep them active during shutdown so repeat signals do not abort cleanup.
+  let stopping = false;
+  let receivedTerminalSignal = false;
+  let finishStop: (() => void) | undefined;
+  const onSignal = (signal: NodeJS.Signals) => {
+    if (stopping) return;
+    stopping = true;
+    receivedTerminalSignal = true;
+    if (signal === "SIGINT") resume?.clear();
+    finishStop?.();
+  };
+  const onSigint = () => onSignal("SIGINT");
+  const onSighup = () => onSignal("SIGHUP");
+  const onSigterm = () => onSignal("SIGTERM");
+  process.on("SIGINT", onSigint);
+  process.on("SIGHUP", onSighup);
+  process.on("SIGTERM", onSigterm);
+
   const stop = Effect.callback<void>((finish) => {
-    const cleanup = () => {
-      process.off("SIGINT", interrupt);
-      process.off("SIGHUP", end);
-      process.off("SIGTERM", end);
-    };
-    const end = () => {
-      cleanup();
-      finish(Effect.void);
-    };
-    const interrupt = () => {
-      resume?.clear();
-      end();
-    };
-    process.once("SIGINT", interrupt);
-    process.once("SIGHUP", end);
-    process.once("SIGTERM", end);
-    return Effect.sync(cleanup);
+    finishStop = () => finish(Effect.void);
+    if (stopping) {
+      finishStop();
+      return;
+    }
+    return Effect.sync(() => {
+      finishStop = undefined;
+    });
   });
+
+  let cleanupFailed = false;
   const launch = Effect.scoped(
     Effect.gen(function* () {
       const files: string[] = [];
       const parsed = yield* Effect.try({
         try: () => options(args, (file) => files.push(file)),
         catch: (e) =>
-          e instanceof Error ? e : new Error("Invalid configuration"),
+          e instanceof Error
+            ? e
+            : new ControllerError({ message: "Invalid configuration" }),
       });
       const eligible = canResume(args, parsed.duration);
       const profile = resumeProfile(files);
       if (restoring && (!eligible || expectedProfile !== profile))
         return yield* Effect.fail(
-          new Error("Resume configuration changed. Start Watchlight manually."),
+          new ControllerError({
+            message: "Resume configuration changed. Start Watchlight manually.",
+          }),
         );
       const lock = yield* Effect.acquireRelease(
         Effect.try({
           try: lockController,
           catch: (e) =>
-            e instanceof Error ? e : new Error("Cannot lock controller"),
+            e instanceof Error
+              ? e
+              : new ControllerError({ message: "Cannot lock controller" }),
         }),
         (lock) => Effect.sync(lock.release),
       );
       const config: ResolvedOptions = { ...parsed, displays: [] };
-      yield* Effect.acquireRelease(Effect.void, () => cleanup(config));
       config.displays = yield* resolveDisplays(parsed);
       // Reconcile a stale claim before attempting authentication or synchronization.
-      yield* cleanup(config);
-      if (process.exitCode)
-        return yield* Effect.fail(
-          new Error("Startup cleanup failed; controller was not started"),
-        );
+      yield* cleanup(config).pipe(
+        Effect.mapError(
+          () =>
+            new ControllerError({
+              message: "Startup cleanup failed; controller was not started",
+            }),
+        ),
+      );
+      let workerStarted = false;
+      let workerExitedCleanly = false;
+      yield* Effect.addFinalizer(() =>
+        !workerStarted || workerExitedCleanly
+          ? Effect.void
+          : cleanup(config).pipe(
+              Effect.catch(() =>
+                Effect.sync(() => {
+                  cleanupFailed = true;
+                }),
+              ),
+            ),
+      );
       const modules = config.modules.t3
         ? { ...config.modules, t3: yield* prepareT3(config.modules.t3) }
         : config.modules;
@@ -119,29 +151,49 @@ are used by default. No service is installed and no settings are changed.`);
                 config: { ...config, modules },
                 lockDirectory: lock.lockDirectory,
               });
+              workerStarted = true;
             } catch {
               child.kill("SIGKILL");
-              throw new Error("Cannot start controller worker");
+              throw new ControllerError({
+                message: "Cannot start controller worker",
+              });
             }
             return child;
           },
-          catch: () => new Error("Cannot start controller worker"),
+          catch: () =>
+            new ControllerError({ message: "Cannot start controller worker" }),
         }),
         (child) =>
           Effect.promise(async () => {
-            if (child.exitCode === null) child.kill("SIGTERM");
-            const timer = setTimeout(() => child.kill("SIGKILL"), 40_000);
+            let grace: ReturnType<typeof setTimeout> | undefined;
+            let kill: ReturnType<typeof setTimeout> | undefined;
             try {
-              await child.exited;
+              if (child.exitCode === null) {
+                if (receivedTerminalSignal) {
+                  // Allow a worker receiving a process-group signal to exit cleanly
+                  // before forwarding SIGTERM.
+                  grace = setTimeout(() => {
+                    if (child.exitCode === null) child.kill("SIGTERM");
+                  }, 500);
+                } else {
+                  child.kill("SIGTERM");
+                }
+                kill = setTimeout(() => {
+                  if (child.exitCode === null) child.kill("SIGKILL");
+                }, 40_000);
+              }
+              const code = await child.exited;
+              if (code === 0) workerExitedCleanly = true;
             } finally {
-              clearTimeout(timer);
+              if (grace) clearTimeout(grace);
+              if (kill) clearTimeout(kill);
             }
           }),
       );
       if (eligible) {
         resume = terminalResume(resumeToken, [
           process.execPath,
-          fileURLToPath(import.meta.url),
+          fileURLToPath(new URL("./main.ts", import.meta.url)),
           "--resume-profile",
           profile,
           ...args,
@@ -154,12 +206,16 @@ are used by default. No service is installed and no settings are changed.`);
         );
       }
       const code = yield* Effect.promise(() => child.exited);
-      if (code !== 0)
+      if (code === 0) {
+        workerExitedCleanly = true;
+      } else {
         return yield* Effect.fail(
-          new Error(
-            "Controller stopped unexpectedly; recovery cleanup was attempted",
-          ),
+          new ControllerError({
+            message:
+              "Controller stopped unexpectedly; recovery cleanup was attempted",
+          }),
         );
+      }
     }),
   );
   const name = args[0];
@@ -167,14 +223,12 @@ are used by default. No service is installed and no settings are changed.`);
     name && !name.startsWith("-")
       ? (await import("./commands")).command(name, args.slice(1))
       : launch;
-  const result = await Effect.runPromiseExit(Effect.raceFirst(stop, program));
-  if (result._tag === "Failure") {
-    const failure = Cause.findErrorOption(result.cause);
-    console.error(
-      failure._tag === "Some" && failure.value instanceof Error
-        ? failure.value.message
-        : "Controller stopped unexpectedly",
-    );
-    process.exitCode = 1;
+  try {
+    const result = await Effect.runPromiseExit(Effect.raceFirst(stop, program));
+    if (reportExitFailure(result) || cleanupFailed) process.exitCode = 1;
+  } finally {
+    process.off("SIGINT", onSigint);
+    process.off("SIGHUP", onSighup);
+    process.off("SIGTERM", onSigterm);
   }
 }

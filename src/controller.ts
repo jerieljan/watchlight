@@ -1,42 +1,55 @@
-import { openclawSource } from "./modules/openclaw";
 import { Effect } from "effect";
-import { brightnessAt } from "./brightness";
 import { AnimationOutput, startupDurationMs } from "./animations";
+import { brightnessAt } from "./brightness";
 import type { ResolvedOptions } from "./devices";
-import { Hub, powerIntent } from "./hub";
+import { reportExitFailure } from "./errors";
+import { Hub, type Observation, powerIntent } from "./hub";
+import { openclawSource } from "./modules/openclaw";
 import { t3Source } from "./modules/t3";
 import { animationFile, ConsoleOutput } from "./output";
-import { logStartup } from "./startup";
 import { PowerOutput } from "./power";
-import { LiveReports, explainSelection } from "./status";
+import { logStartup } from "./startup";
+import { explainSelection, LiveReports } from "./status";
 
 export async function runController(
   config: ResolvedOptions,
   lockDirectory: string,
 ) {
+  let stopping = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let finishStop: (() => void) | undefined;
+  const onStop = () => {
+    if (stopping) return;
+    stopping = true;
+    if (timer) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+    finishStop?.();
+  };
+  process.on("SIGINT", onStop);
+  process.on("SIGHUP", onStop);
+  process.on("SIGTERM", onStop);
+  process.on("disconnect", onStop);
+
   const stop = Effect.callback<void>((resume) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const cleanup = () => {
-      if (timer) clearTimeout(timer);
-      process.off("SIGINT", end);
-      process.off("SIGTERM", end);
-      process.off("disconnect", end);
-    };
-    const end = () => {
-      cleanup();
-      resume(Effect.void);
-    };
-    process.once("SIGINT", end);
-    process.once("SIGTERM", end);
-    process.once("disconnect", end);
-    timer =
-      config.duration === undefined
-        ? undefined
-        : setTimeout(end, config.duration * 1000);
-    if (!process.connected) end();
-    return Effect.sync(cleanup);
+    finishStop = () => resume(Effect.void);
+    if (stopping || !process.connected) {
+      onStop();
+      return;
+    }
+    if (config.duration !== undefined)
+      timer = setTimeout(onStop, config.duration * 1000);
+    return Effect.sync(() => {
+      finishStop = undefined;
+      if (timer) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
+    });
   });
 
+  let cleanupFailed = false;
   const program = Effect.scoped(
     Effect.gen(function* () {
       const status = new LiveReports();
@@ -97,7 +110,7 @@ export async function runController(
                 Effect.match({
                   onSuccess: () => {},
                   onFailure: () => {
-                    process.exitCode = 1;
+                    cleanupFailed = true;
                     console.error(
                       "Could not clear the sidepulse-t3code power scope; run watchlight recover after shutdown",
                     );
@@ -122,7 +135,7 @@ export async function runController(
                 Effect.match({
                   onSuccess: () => {},
                   onFailure: () => {
-                    process.exitCode = 1;
+                    cleanupFailed = true;
                     console.error(
                       `Could not turn LEDs off during cleanup; check ${display.device}`,
                     );
@@ -151,10 +164,11 @@ export async function runController(
           }),
         { concurrency: "unbounded" },
       );
-      const changed = () => {
-        const now = performance.now();
-        const brightness = brightnessAt(config);
-        const observations = sources.map((source) => source.observe(now));
+      const publish = (
+        observations: readonly Observation[],
+        now: number,
+        brightness: number,
+      ) => {
         const intent = powerIntent(observations);
         const lines: string[] = [];
         const displays = outputs.map((display, index) => {
@@ -218,37 +232,49 @@ export async function runController(
         );
         status.publish(lines.join("\n"));
       };
+      const changed = () => {
+        const now = performance.now();
+        const observations = sources.map((source) => source.observe(now));
+        publish(observations, now, brightnessAt(config));
+      };
       changed();
       const render = Effect.forever(
         Effect.gen(function* () {
-          changed();
-          if (power)
-            yield* power.update(
-              powerIntent(
-                sources.map((source) => source.observe(performance.now())),
-              ),
-              performance.now(),
+          const now = performance.now();
+          const brightness = brightnessAt(config);
+          const observations = sources.map((source) => source.observe(now));
+          if (power) yield* power.update(powerIntent(observations), now);
+          if (config.liveAnimations) {
+            yield* Effect.forEach(
+              animations,
+              (display) =>
+                Effect.gen(function* () {
+                  const { signal, finiteInstance } = hub.commit(
+                    display.id,
+                    observations,
+                    now,
+                  );
+                  const animation = signal?.animation ?? "immediate-off";
+                  const written = yield* display.writer.write(
+                    animation,
+                    brightness,
+                    finiteInstance,
+                  );
+                  if (written)
+                    hub.written(
+                      display.id,
+                      signal,
+                      performance.now(),
+                      finiteInstance,
+                    );
+                }),
+              { concurrency: "unbounded" },
             );
-          yield* Effect.forEach(
-            animations,
-            (display) =>
-              Effect.gen(function* () {
-                const now = performance.now();
-                const signal = hub.select(
-                  display.id,
-                  sources.map((source) => source.observe(now)),
-                  now,
-                );
-                const animation = signal?.animation ?? "immediate-off";
-                const written = yield* display.writer.write(
-                  animation,
-                  brightnessAt(config),
-                  Boolean(signal?.durationMs),
-                );
-                if (written) hub.written(display.id, signal, performance.now());
-              }),
-            { concurrency: "unbounded" },
-          );
+          } else {
+            for (const display of outputs)
+              hub.commit(display.id, observations, now);
+          }
+          publish(observations, now, brightness);
           yield* Effect.sleep(250);
         }),
       );
@@ -258,16 +284,14 @@ export async function runController(
       });
     }),
   );
-  const result = await Effect.runPromiseExit(Effect.raceFirst(stop, program));
-  if (result._tag === "Failure") {
-    // Only our controlled error messages cross the process boundary.
-    const { Cause } = await import("effect");
-    const failure = Cause.findErrorOption(result.cause);
-    console.error(
-      failure._tag === "Some" && failure.value instanceof Error
-        ? failure.value.message
-        : "MVP stopped unexpectedly",
-    );
-    process.exitCode = 1;
+  try {
+    const result = await Effect.runPromiseExit(Effect.raceFirst(stop, program));
+    if (reportExitFailure(result) || cleanupFailed) process.exitCode = 1;
+  } finally {
+    if (timer) clearTimeout(timer);
+    process.off("SIGINT", onStop);
+    process.off("SIGHUP", onStop);
+    process.off("SIGTERM", onStop);
+    process.off("disconnect", onStop);
   }
 }

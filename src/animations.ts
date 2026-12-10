@@ -71,6 +71,7 @@ export function loadPrograms(
 export class AnimationOutput {
   private previous: string | undefined;
   private previousBrightness: number | undefined;
+  private previousFiniteInstance: number | undefined;
   get lastAccepted() {
     if (!this.previous) return undefined;
     return `${this.previous} at ${this.previousBrightness}%`;
@@ -107,15 +108,18 @@ export class AnimationOutput {
     });
   }
 
-  write(animation: string, brightness = 100, finite = false) {
+  write(animation: string, brightness = 100, finiteInstance?: number) {
     const self = this;
     return Effect.gen(function* () {
+      const finite = finiteInstance !== undefined;
       if (
         self.previous === animation &&
-        (self.previousBrightness === brightness ||
-          animation === "immediate-off" ||
-          finite ||
-          animation === "startup-ball-bounce")
+        (finite
+          ? self.previousFiniteInstance === finiteInstance
+          : self.previousFiniteInstance === undefined &&
+            (self.previousBrightness === brightness ||
+              animation === "immediate-off" ||
+              animation === "startup-ball-bounce"))
       )
         return false;
       // Sidepulse resolves logical USB selectors. Check only mounted drives here.
@@ -139,6 +143,7 @@ export class AnimationOutput {
       ).pipe(Effect.uninterruptible);
       self.previous = animation;
       self.previousBrightness = brightness;
+      self.previousFiniteInstance = finiteInstance;
       const message = `LED write accepted: ${animation} (${self.device}, ${brightness}%)`;
       self.record?.(message);
       console.error(`${new Date().toISOString()} ${message}`);

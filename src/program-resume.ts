@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import { writeSync } from "node:fs";
 import { resolve } from "node:path";
-import { animationDirectories, configDirectory, stateDirectory } from "./paths";
+import {
+  animationDirectories,
+  configDirectory,
+  runtimeProfile,
+  stateDirectory,
+} from "./paths";
 
 // A restored shell can have different XDG roots or select a different private
 // settings file. Check paths before acquiring the lock or touching any outputs.
@@ -11,6 +16,7 @@ export function resumeProfile(files: string[]) {
       JSON.stringify([
         configDirectory,
         stateDirectory,
+        runtimeProfile(false),
         animationDirectories,
         files.map((file) => resolve(file)),
       ]),
@@ -45,6 +51,7 @@ export function terminalResume(token: string | undefined, argv: string[]) {
   const command = `argv=${argv.map(encode).join(",")}:cwd=${encode(cwd)}`;
   function send(fields: string) {
     const body = `pid=${process.pid}:time=${Math.floor(Date.now() / 1000)}:${fields}`;
+    // OSC 7577 intentionally specifies plain SHA-256 over `body:token`, not HMAC.
     const mac = createHash("sha256").update(`${body}:${token}`).digest("hex");
     const sequence = `\x1b]7577;${body}:mac=${mac}\x1b\\`;
     if (sequence.length > 2048) return false;
