@@ -383,7 +383,9 @@ uncertainty allowance separately to each environment, as specified above. Confir
 elsewhere continues to hold power; clear our scope only when no environment contributes working and
 global idle cannot be confirmed. This releases our sleep-prevention claim without asserting idle or
 completion; the display remains unknown. Recovery republishes synchronized state. Live reports
-refresh every ten seconds so a daemon restart does not require a new T3 transition. Extended
+refresh every ten seconds so a daemon restart does not require a new T3 transition. Transient report
+failures log a degraded warning and retry after five seconds without stopping the controller, and
+shutdown clears use spaced retries; see [ADR-0024](adr/0024-power-report-resilience.md). Extended
 closed-lid behavior and live outage handling still need practical validation before unattended use.
 
 On clean shutdown clear our activity scope; on restart republish synchronized state. A crashed

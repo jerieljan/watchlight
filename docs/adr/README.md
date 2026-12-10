@@ -25,63 +25,37 @@ discussion only. Decision dates reflect the recorded history; they are not new a
 | [ADR-0009: Use explicit locality to select working motion](0009-locality-animation.md)                               | Accepted | 2026-11-15    |
 | [ADR-0010: Play Ball Bounce once before activity monitoring](0010-startup-animation.md)                              | Accepted | 2026-11-15    |
 | [ADR-0011: Explore semantic focus input and provider colors](0011-focus-and-provider-extensions.md)                  | Proposed | 2026-11-15    |
-
-Accepted design: [ADR-0012: Adapt activity animations to the Dot](0012-dot-display.md), recorded
-2026-11-16. The user requested configuration-driven selection of Pro, Dot, or both, with Pro-first
-discovery when selection is omitted. This replaces the initial single-display scope. Dot remote
-double pulses and whole-pair purple startup fade are implemented; physical validation is tracked in
-the handoff. Dot startup fade supersedes the two-LED bounce in ADR-0010.
-
-Accepted extension:
-[ADR-0013: Configure brightness with a daily local schedule](0013-brightness-schedule.md), recorded
-2026-11-17. Adds global brightness and daily host-local scheduling while preserving separate power
-intent and finite animation deadlines.
-
-[ADR-0014: Run T3 as a built-in source](0014-module-boundary.md) records the module boundary,
-private config lookup, and display selection.
-
-[ADR-0015: Observe OpenClaw through its gateway](0015-openclaw.md) records local pairing, read
-permissions, activity signals, and display ownership.
-
-[ADR-0016: Inspect a running controller and recover its power scope](0016-operator-commands.md)
-records current-state reporting, read-only setup checks, offline recovery checks, and guarded power
-cleanup.
-
-[ADR-0017: Keep activity history in memory](0017-in-memory-logs.md) supersedes the periodic
-status-file writes in ADR-0016.
-
-[ADR-0018: Slow the working animation during confirmed waits](0018-wait-tempo.md) adds a tempo
-change to the existing local and remote patterns.
-
-[ADR-0019: Hold purple for unread completions](0019-unread-completions.md) updates the final
-completion and idle behavior from ADR-0008.
-
-[ADR-0020: Show OpenClaw run outcomes and requests for attention](0020-openclaw-cues.md) extends the
-OpenClaw observer and keeps unread reminders specific to T3.
-
-[ADR-0021: Use XDG base directories](0021-xdg-base-directories.md) records configuration and data
-lookup, OpenClaw pairing migration, and the controller lock location.
+| [ADR-0012: Adapt activity animations to the Dot](0012-dot-display.md)                                                | Accepted | 2026-11-16    |
+| [ADR-0013: Configure brightness with a daily local schedule](0013-brightness-schedule.md)                            | Accepted | 2026-11-17    |
+| [ADR-0014: Run T3 as a built-in source](0014-module-boundary.md)                                                     | Accepted | 2026-11-30    |
+| [ADR-0015: Observe OpenClaw through its local gateway](0015-openclaw.md)                                             | Accepted | 2026-11-30    |
+| [ADR-0016: Inspect a running controller and recover its power scope](0016-operator-commands.md)                      | Accepted | 2026-12-01    |
+| [ADR-0017: Keep activity history in memory](0017-in-memory-logs.md)                                                  | Accepted | 2026-12-01    |
+| [ADR-0018: Slow the working animation during confirmed waits](0018-wait-tempo.md)                                    | Accepted | 2026-12-01    |
+| [ADR-0019: Hold purple for unread completions](0019-unread-completions.md)                                           | Accepted | 2026-12-01    |
+| [ADR-0020: Show OpenClaw run outcomes and requests for attention](0020-openclaw-cues.md)                             | Accepted | 2026-12-02    |
+| [ADR-0021: Use XDG base directories](0021-xdg-base-directories.md)                                                   | Accepted | 2026-12-06    |
+| [ADR-0022: Let the terminal restart a continuous controller](0022-terminal-resume.md)                                | Accepted | 2026-12-07    |
+| [ADR-0023: Use yellow for unavailable T3 status and orange for OpenClaw work](0023-unknown-and-openclaw-colors.md)   | Accepted | 2026-12-07    |
+| [ADR-0024: Keep monitoring active across transient power-report failures](0024-power-report-resilience.md)           | Accepted | 2026-12-11    |
 
 ## Superseded choices
 
 These are preserved in the relevant record's alternatives and consequences, not current defaults.
 
-| Earlier choice                                                                    | Current decision                                                                                                   |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Aggregate Sidepulse reports drive both animation and power                        | [Direct LEDs plus independent power report](0002-separate-led-and-power-output.md)                                 |
-| Bounded-only controller and installed-package animation paths                     | [Continuous foreground operation with user credentials and bundled assets](0004-local-launcher-and-credentials.md) |
-| One environment and unbounded console-only uncertainty retention                  | [Independent environments and thirty-second uncertain contributions](0005-multiple-environments-and-power.md)      |
-| Deterministic thirty-second retries, then a five-minute randomized ceiling        | [Ten-second randomized ceiling with recovery probes](0006-connection-recovery.md)                                  |
-| Focus-dependent retry acceleration                                                | [Ten-second ceiling for every environment](0006-connection-recovery.md); focus input remains proposed              |
-| 25 ms output loop                                                                 | [250 ms loop](0007-output-loop-interval.md)                                                                        |
-| Stock completion timing, separate 3/10-second holds, or idle completion animation | [Selected completion program and idle-off](0008-completion-animation.md)                                           |
-| Cyan roll for all working environments                                            | [Scanner when any remote work is busy](0009-locality-animation.md)                                                 |
-| Rainbow startup, then Ball Bounce without a fade                                  | [Ball Bounce with a 900 ms fade](0010-startup-animation.md)                                                        |
-
-[ADR-0022](0022-terminal-resume.md) records how a terminal can resume the foreground controller.
-
-[ADR-0023](0023-unknown-and-openclaw-colors.md) assigns yellow to unavailable T3 status and orange
-to OpenClaw work.
+| Earlier choice                                                                    | Current decision                                                                                                            |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Aggregate Sidepulse reports drive both animation and power                        | [Direct LEDs plus independent power report](0002-separate-led-and-power-output.md)                                          |
+| Bounded-only controller and installed-package animation paths                     | [Continuous foreground operation with user credentials and bundled assets](0004-local-launcher-and-credentials.md)          |
+| One environment and unbounded console-only uncertainty retention                  | [Independent environments and thirty-second uncertain contributions](0005-multiple-environments-and-power.md)               |
+| Deterministic thirty-second retries, then a five-minute randomized ceiling        | [Ten-second randomized ceiling with recovery probes](0006-connection-recovery.md)                                           |
+| Focus-dependent retry acceleration                                                | [Ten-second ceiling for every environment](0006-connection-recovery.md); focus input remains proposed                       |
+| 25 ms output loop                                                                 | [250 ms loop](0007-output-loop-interval.md)                                                                                 |
+| Stock completion timing, separate 3/10-second holds, or idle completion animation | [Selected completion program and idle-off](0008-completion-animation.md), updated by [ADR-0019](0019-unread-completions.md) |
+| Cyan roll for all working environments                                            | [Scanner when any remote work is busy](0009-locality-animation.md)                                                          |
+| Rainbow startup, then Ball Bounce without a fade                                  | [Ball Bounce with a 900 ms fade](0010-startup-animation.md); [Dot startup fade](0012-dot-display.md)                        |
+| Periodic status-file snapshots on disk                                            | [In-memory status and change history](0017-in-memory-logs.md)                                                               |
+| Purple pulse for T3 unknown and yellow roll for OpenClaw work                     | [Yellow pulse for T3 unknown and orange roll for OpenClaw work](0023-unknown-and-openclaw-colors.md)                        |
 
 ## Open work and evidence limits
 

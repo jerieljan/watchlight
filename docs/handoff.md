@@ -1,5 +1,27 @@
 # Handoff
 
+## Current status — 2026-12-11
+
+Codebase review follow-up fixes are in place on `master`:
+
+- Signal handling keeps `SIGINT`, `SIGHUP`, and `SIGTERM` listeners active during shutdown, gives
+  the worker a short grace period on terminal signals before forwarding `SIGTERM`, avoids duplicate
+  launcher cleanup after clean worker exit, and prevents orphaned workers on startup disconnect.
+- T3 WebSocket send failures are isolated as retryable errors (`T3TransientError`), unknown
+  sequenced shell events advance the cursor without disabling the environment, and
+  `activityRunStatus` validates against all known states while keeping `"queued"` non-working and
+  `t3.unknown` at priority 60.
+- Finite animations track monotonic trigger instances so consecutive `"lid-open"` completions play
+  without being dropped while brightness changes during playback remain suppressed. `Hub.rank()` is
+  now pure and observations are sampled once per 250 ms render pass.
+- Transient `sidepulse report` failures degrade with a 5-second retry instead of crashing the
+  controller, and shutdown clears use spaced 500 ms retries
+  ([ADR-0024](adr/0024-power-report-resilience.md)).
+- OpenClaw caps session pagination, guards missing job state fields, logs non-protocol connection
+  errors, adds console labels for completion/failure/attention, and keys watched sessions without
+  `lifecycleRevision`. Live-gateway verification of `lifecycleRevision` transitions on completion
+  and failure (along with queued, paused, and approval cues) remains open.
+
 ## Animation colors
 
 T3 unknown or disconnected status now pulses yellow. OpenClaw working and waiting now roll orange.
@@ -12,17 +34,17 @@ playback remains unverified. Restart the foreground controller to load the new p
 
 ## Terminal resume
 
-The `rex-program-resume` branch adds OSC 7577 reporting to the foreground launcher. Isolated
-pseudo-terminal checks verified the signed start and clear records, launcher PID, arguments, working
-directory, re-registration on continue, and retention on hangup and termination. Replaying the
-decoded command started a fresh controller. A changed state directory blocked replay. A restart of
-the Rex application with a live controller remains unverified.
+OSC 7577 reporting is enabled in the foreground launcher on `master`. Isolated pseudo-terminal
+checks verified the signed start and clear records, launcher PID, arguments, working directory,
+re-registration on continue, and retention on hangup and termination. Replaying the decoded command
+started a fresh controller. A changed state directory blocked replay. A restart of the Rex
+application with a live controller remains unverified.
 
 ## XDG base directories
 
-The `xdg-base-directories` branch adds XDG configuration and data search, moves the controller lock
-and status reader files into private runtime storage, and imports existing OpenClaw pairings into
-the state directory. See [ADR-0021](adr/0021-xdg-base-directories.md) for upgrade behavior.
+Watchlight uses XDG configuration and data search, stores the controller lock and status reader
+files in private runtime storage, and imports existing OpenClaw pairings into the state directory.
+See [ADR-0021](adr/0021-xdg-base-directories.md) for upgrade behavior.
 
 Formatting, lint, TypeScript, Markdown and the offline recovery command passed. Isolated CLI checks
 covered XDG precedence, relative path handling, private T3 config lookup, status and logs,

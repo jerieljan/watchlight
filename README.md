@@ -276,6 +276,8 @@ Their equivalents in the SidePulse settings is as follows:
 | --------------------------------- | ---------------------------- |
 | Local work only                   | Cyan roll                    |
 | Any remote work                   | Cyan scanner                 |
+| OpenClaw work                     | Orange roll                  |
+| OpenClaw queued or paused         | Slow orange roll             |
 | Input or approval needed          | Amber pulse                  |
 | Error                             | Ember                        |
 | Unknown or unavailable            | Yellow pulse                 |
@@ -479,8 +481,8 @@ than status-only access.
 bun run check
 ```
 
-This runs formatting, linting, and TypeScript checks. There is no automated test suite. Recorded
-validation includes direct runtime simulations and supervised hardware checks; see
+This runs formatting, linting, TypeScript, and Markdown checks. There is no automated test suite.
+Recorded validation includes direct runtime simulations and supervised hardware checks; see
 [the handoff](docs/handoff.md) for evidence and limits.
 
 Live checks covered local activity across sessions, concurrent completion, a parent awaiting native

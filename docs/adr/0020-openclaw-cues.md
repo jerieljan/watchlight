@@ -1,6 +1,7 @@
 # Show OpenClaw run outcomes and requests for attention
 
 Accepted 2026-12-02. This extends the active-count display in [ADR-0015](0015-openclaw.md).
+[ADR-0023](0023-unknown-and-openclaw-colors.md) later replaced yellow work motion with orange.
 
 Use the visible session roster to show yellow motion during work. Halve the tempo when every working
 session is queued or explicitly paused. An active follow-up in a paused child takes precedence over
