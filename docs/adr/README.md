@@ -38,6 +38,7 @@ discussion only. Decision dates reflect the recorded history; they are not new a
 | [ADR-0022: Let the terminal restart a continuous controller](0022-terminal-resume.md)                                | Accepted | 2026-12-07    |
 | [ADR-0023: Use yellow for unavailable T3 status and orange for OpenClaw work](0023-unknown-and-openclaw-colors.md)   | Accepted | 2026-12-07    |
 | [ADR-0024: Keep monitoring active across transient power-report failures](0024-power-report-resilience.md)           | Accepted | 2026-12-11    |
+| [ADR-0025: Count awaited T3 commands and show failures in red](0025-t3-background-and-errors.md)                     | Accepted | 2026-12-12    |
 
 ## Superseded choices
 

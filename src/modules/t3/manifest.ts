@@ -22,7 +22,12 @@ export const signals = {
     sharedAsset: true,
     animation: "amber-pulse",
   },
-  failed: { id: "t3.failed", priority: 40, animation: "ember-idle" },
+  failed: {
+    id: "t3.failed",
+    priority: 40,
+    animation: "red-idle",
+    bundledFallback: true,
+  },
   completed: {
     id: "t3.completed",
     priority: 30,

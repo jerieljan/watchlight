@@ -125,12 +125,13 @@ servers-file entry. Validate an explicitly supplied value as a boolean. Do not i
 environment ID, origin, or temporary-credential mode. Existing local configurations need the
 explicit flag before restart to retain rolling output.
 
-Use the existing busy-state definition, including waiting runs and background work. Any busy remote
-environment selects the cyan KITT-style bouncing `cyan-scanner`; otherwise busy local work selects
-`cyan-roll`. Idle remote environments have no effect on this choice. Unknown, pending input, errors,
-and completion retain their existing priority. After completion playback, recompute the working
-animation from current activity. Locality does not affect power intent, retry timing,
-authentication, or the stream protocol.
+Use the existing busy-state definition, including waiting runs and background work as defined in
+[ADR-0025](adr/0025-t3-background-and-errors.md). Any busy remote environment selects the cyan
+KITT-style bouncing `cyan-scanner`; otherwise busy local work selects `cyan-roll`. Idle remote
+environments have no effect on this choice. Unknown, pending input, errors, and completion retain
+their existing priority. After completion playback, recompute the working animation from current
+activity. Locality does not affect power intent, retry timing, authentication, or the stream
+protocol.
 
 Bundle two/eight-LED scanner programs using the established indexed pulse and repeat syntax. The
 eight-LED variant sweeps 0 through 7, then 6 back through 1 before repeating; the Dot support
@@ -299,7 +300,8 @@ for working output whenever remote work remains:
    completion remains unread. Fade off over 900 ms after the last one is read.
 
 Use the supplied `sidepulse-current-profile.json` for other animation choices: waiting for input
-uses `amber-pulse` and errors use `ember-idle`. T3 unknown or disconnected status uses
+uses `amber-pulse` and T3 failures use `red-idle` as specified in
+[ADR-0025](adr/0025-t3-background-and-errors.md). T3 unknown or disconnected status uses
 `yellow-idle`. OpenClaw work uses `orange-roll` or `orange-roll-slow` for queued or paused work. See
 [ADR-0023](adr/0023-unknown-and-openclaw-colors.md) for these palette changes. The profile names
 `lid-open`/`lid-closed` for physical lid events; implementing those events is separate from playing
@@ -322,8 +324,9 @@ separate-hold proposal:
 - New work interrupts the final completion hold.
 - Combine nearby completion events into a bounded notification rather than an unbounded queue.
 - Treat cancellations and interruptions separately from successful completion.
-- Treat background child work as ongoing work. Prefer user-visible run completion over notifications
-  for every internal subagent/tool event.
+- Count background commands and monitors only while explicitly awaited. Count background child
+  agents as ongoing work. Prefer user-visible run completion over notifications for every internal
+  subagent/tool event.
 - Use a distinct indication for unconfirmed status after a connection loss; do not infer completion
   or global idle from silence.
 

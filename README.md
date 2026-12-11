@@ -279,15 +279,18 @@ Their equivalents in the SidePulse settings is as follows:
 | OpenClaw work                     | Orange roll                  |
 | OpenClaw queued or paused         | Slow orange roll             |
 | Input or approval needed          | Amber pulse                  |
-| Error                             | Ember                        |
+| T3 thread failed                  | Red pulse                    |
+| OpenClaw run failed or timed out  | Ember                        |
 | Unknown or unavailable            | Yellow pulse                 |
 | Successful completion             | Cyan/purple fill, hold, fade |
 | Unread completion, otherwise idle | Steady purple                |
 | Idle with no unread completions   | Off                          |
 
 Unknown status takes priority and suppresses completion flashes. Pending input and errors also take
-priority over completion and working animations. Idle remote servers do not select the scanner.
-Background work follows the same locality rule.
+priority over completion and working animations. Idle remote servers do not select the scanner. A
+background command or monitor counts as work only when T3 marks it as awaited. A development server
+can keep running after the thread finishes without keeping the working light or sleep prevention
+active. Subagents and other background tasks still count as work.
 
 The yellow pulse starts with two seconds of darkness, then fades up over two seconds and repeats.
 
@@ -320,9 +323,9 @@ their activity still counts.
 
 Power intent is separate from LED controls and animation.
 
-- **Power:** Running, waiting, or background work in any synchronized environment keeps the working
-  request active. This is true even during completion animations or outages elsewhere with no time
-  limit. Reports refresh every ten seconds.
+- **Power:** Running, waiting, or counted background work in any synchronized environment keeps the
+  working request active. This is true even during completion animations or outages elsewhere with
+  no time limit. Reports refresh every ten seconds.
 
 - **Uncertainty:** An unavailable environment retains its last confirmed working contribution for
   thirty seconds; retries do not reset this deadline. With no confirmed work remaining, the

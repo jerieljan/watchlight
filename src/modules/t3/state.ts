@@ -26,9 +26,12 @@ const knownStates = new Set([
   "rolled_back",
 ]);
 const visible = (t: Thread) => !t.archivedAt && !t.settledAt;
-// Waiting runs and background work retain power, even when user input is pending.
+type BackgroundTask = NonNullable<Thread["pendingBackgroundTasks"]>[number];
+// Older summaries may omit the kind. Keep counting unclassified work.
+const countsAsWork = (task: BackgroundTask) =>
+  task.awaited === true || (task.kind !== "command" && task.kind !== "monitor");
 export const isWorking = (t: Thread) =>
-  (t.pendingBackgroundTasks?.length ?? 0) > 0 ||
+  t.pendingBackgroundTasks?.some(countsAsWork) === true ||
   workingStates.has(t.activityRunStatus ?? "") ||
   (t.activeRunId !== null && workingStates.has(t.status));
 const completionKey = (t: Thread) =>
@@ -39,7 +42,7 @@ function waitingOnBackground(t: Thread) {
   const foreground = t.activityRunStatus ?? (t.activeRunId ? t.status : null);
   if (foreground && foreground !== "waiting" && workingStates.has(foreground))
     return false;
-  const tasks = t.pendingBackgroundTasks;
+  const tasks = t.pendingBackgroundTasks?.filter(countsAsWork);
   return (
     tasks !== undefined &&
     tasks.length > 0 &&

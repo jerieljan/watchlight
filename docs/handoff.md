@@ -1,5 +1,14 @@
 # Handoff
 
+## T3 background servers and error lights — 2026-12-12
+
+[ADR-0025](adr/0025-t3-background-and-errors.md) updates activity counting and the T3 error cue.
+Direct shell-event simulations covered commands and monitors left running after completion, mixed
+awaited and detached jobs, foreground and child work, unread completion, power, failure, pending
+input and disconnect. Both red programs passed Sidepulse dry runs. Project checks and offline
+recovery passed. Live T3 server behavior and physical playback still need observation. Restart the
+foreground controller to load the change.
+
 ## Current status — 2026-12-11
 
 Codebase review follow-up fixes are in place on `master`:
